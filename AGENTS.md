@@ -4,8 +4,8 @@
 
 - `src/` 存放 C++20 宿主代码，入口为 `src/app/main.cpp`。`frontend/` 负责窗口和输入，`video/` 负责渲染，`hle/` 实现系统服务。
 - `include/` 定义宿主和游戏模块共用的 ABI。`module/` 将生成的 C17 代码编译并链接为 `be4e.dll`。修改 ABI 后需同时重建宿主和模块。
-- `tools/ctrx/` 提取卡带数据，`tools/recomp/` 负责静态重编译。调整代码生成逻辑时，修改重编译器并重新生成 `local/game/` 下的文件。
-- `local/` 存放私人镜像、生成代码、存档、截图和日志，`build/` 存放构建产物。两个目录均不提交到 Git。修改文档时遵循 [docs/AGENTS.md](docs/AGENTS.md)。
+- `tools/ctrx/` 提取卡带数据，`tools/recomp/` 负责静态重编译。调整代码生成逻辑时，修改重编译器并重新生成 `build/game/` 下的文件。
+- `local/` 仅用于分析数据和参考仓库。构建、代码生成、测试和日志均不得依赖或写入该目录。构建产物放在 `build/`，本机试玩设置和存档放在 `build/bin/data/`，截图与诊断日志放在 `build/bin/captures/`。两个目录均不提交到 Git。修改文档时遵循 [docs/AGENTS.md](docs/AGENTS.md)。
 
 ## 构建与运行
 
@@ -16,7 +16,7 @@ python scripts/build.py --rom "D:/Games/BE4E.3ds"
 build\bin\KEY-3DS.exe
 ```
 
-仅修改宿主时运行 `python scripts/build.py host`，仅重编模块时运行 `python scripts/build.py module`。新增宿主源文件后，更新 `src/CMakeLists.txt`。本机构建首次直接启动时会创建 `local/run/play/settings.json`，其中 `game.rom` 为空时读取 `build/bin/rom.path` 记录的原镜像。
+仅修改宿主时运行 `python scripts/build.py host`，仅重编模块时运行 `python scripts/build.py module`。新增宿主源文件后，更新 `src/CMakeLists.txt`。本机构建首次直接启动时会创建 `build/bin/data/settings.json`，其中 `game.rom` 为空时读取 `build/bin/rom.path` 记录的原镜像。
 
 ## 代码风格与命名
 
@@ -31,7 +31,7 @@ python scripts/build.py check
 ```
 
 - 修改启动流程后，运行 `python tests/replay/run.py check`，核对标题画面和下屏的 Begin 按钮。
-- 修改输入、渲染或调度后，运行 `python tests/replay/run.py stage`。对比 `local/run/replay-*/frames/` 中的截图，确认角色移动、场景滚动和下屏 Treasures 栏显示正常。详见[测试与验收](docs/testing/README.md)。
+- 修改输入、渲染或调度后，运行 `python tests/replay/run.py stage`。对比 `build/run/replay-*/frames/` 中的截图，确认角色移动、场景滚动和下屏 Treasures 栏显示正常。详见[测试与验收](docs/testing/README.md)。
 
 ## 提交与合并请求
 

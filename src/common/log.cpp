@@ -38,9 +38,17 @@ void remember(const char *fmt, ...) {
     va_end(args);
 }
 
-void save_recent(const char *path) {
+std::FILE *open_text(const std::filesystem::path &path) {
+#ifdef _WIN32
+    return _wfopen(path.c_str(), L"w");
+#else
+    return std::fopen(path.c_str(), "w");
+#endif
+}
+
+void save_recent(const std::filesystem::path &path) {
     if (!recent) return;
-    std::FILE *f = std::fopen(path, "w");
+    std::FILE *f = open_text(path);
     if (!f) return;
     std::lock_guard lk(recent_lock);
     size_t n = std::min(next_line, RECENT_LINES);

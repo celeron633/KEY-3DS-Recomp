@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdio>
+#include <filesystem>
 
 // printf-style logging to stderr. Use LOG_TRACE for anything per-call that can be noisy.
 #define LOG(...) (std::fprintf(stderr, __VA_ARGS__), std::fputc('\n', stderr))
@@ -20,7 +21,8 @@ void remember(const char *fmt, ...)
     __attribute__((format(printf, 1, 2)))
 #endif
     ;
-void save_recent(const char *path);
+std::FILE *open_text(const std::filesystem::path &path);
+void save_recent(const std::filesystem::path &path);
 }
 
 #define LOG_SVC(...) \

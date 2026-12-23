@@ -38,11 +38,11 @@ python scripts/build.py package --rom "D:/Games/BE4E.3ds"
 
 Esc 打开设置。用鼠标或 Q / E 切换基本、图形、双屏、按键四页。方向键选择和调整，Enter 确认，S 保存，D 放弃未保存的更改，Esc 保存并关闭。绑定时 Esc 取消，Del 清除选中的绑定，R 恢复默认按键。菜单打开时游戏继续运行，菜单输入不会传给游戏。
 
-存档位于 `local/run/play/state/games/00040000001d1e00/save/`。[自动回放](../testing/README.md)使用独立目录。
+存档位于 `build/bin/data/state/games/00040000001d1e00/save/`。[自动回放](../testing/README.md)使用独立目录。
 
 ## 配置文件
 
-本机构建直接启动时读取 `local/run/play/settings.json`。如果文件不存在，程序会使用默认值创建 JSON。修改配置前请关闭游戏，保存时使用 UTF-8。
+本机构建直接启动时读取 `build/bin/data/settings.json`。如果文件不存在，程序会使用默认值创建 JSON。修改配置前请关闭游戏，保存时使用 UTF-8。
 
 配置分为 `game`（游戏）、`interface`（界面）、`graphics`（图形）、`screens`（双屏与场景布局）、`audio`（声音）、`network`（联机）、`keyboard`（键盘）和 `gamepad`（手柄）。以下片段展示常用选项。
 
@@ -67,11 +67,17 @@ Esc 打开设置。用鼠标或 Q / E 切换基本、图形、双屏、按键四
 
 ## 目录分工
 
+`local/` 仅用于分析数据和参考仓库。构建工具、生成代码、试玩、测试和日志都使用独立路径。清理 `build/` 前，请备份 `build/bin/data/` 中的存档和设置、要保留的抓取文件，以及自行放入该目录的镜像。
+
+从旧版升级时，关闭游戏，将旧试玩目录中的 `settings.json`、`console_id` 和 `state/` 复制到 `build/bin/data/`。已有存档时先备份，避免覆盖。若移动过镜像，请同步更新 `game.rom` 或清空该值以使用 `rom.path`。首次使用新目录构建游戏模块前，重新运行生成命令。
+
 | 目录 | 内容 |
 | --- | --- |
 | `build/bin/` | EXE、`rom.path`、SDL3、许可和 `modules/be4e.dll` |
 | `build/host/`、`build/module/` | 宿主和模块的 CMake、Ninja 中间文件 |
 | `build/deps/`、`build/tools/` | 依赖下载、SDL3 SDK 和 Rust 工具构建产物 |
 | `build/package/` | 私人便携版压缩包 |
-| `local/game/` | 提取数据和生成的游戏源码 |
-| `local/run/` | 试玩设置、存档、回放日志和截图 |
+| `build/game/` | 提取数据和生成的游戏源码 |
+| `build/bin/data/` | 试玩设置、存档、主机标识和 ARM 回退记录 |
+| `build/bin/captures/` | F12 截图与诊断日志、Shift+F12 连拍 |
+| `build/run/` | 自动回放和菜单测试的隔离数据、截图及日志 |

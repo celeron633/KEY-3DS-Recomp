@@ -29,7 +29,7 @@ def main():
         command.extend(["--play", rom])
 
     stage = args.mode == "stage"
-    out = ROOT / "local/run" / datetime.now().strftime("replay-%Y%m%d-%H%M%S-%f")
+    out = ROOT / "build/run" / datetime.now().strftime("replay-%Y%m%d-%H%M%S-%f")
     (out / "frames").mkdir(parents=True)
     env = os.environ.copy()
     for key in ("KEY3DS_ASYNC_GPU", "KEY3DS_HEADLESS", "KEY3DS_DUMP_FRAMES", "KEY3DS_PRESS"):

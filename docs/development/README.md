@@ -108,4 +108,4 @@ Windows 堆和线程栈的别名映射在 [platform/windows/alias.inc](../../src
 
 - 新增宿主 `.cpp` 时更新 [src/CMakeLists.txt](../../src/CMakeLists.txt)。只改宿主可单独构建 `KEY-3DS.exe`。
 - [module/module.c](../../module/module.c) 提供 DLL 入口，[src/cpu/arm_ops.c](../../src/cpu/arm_ops.c) 提供两端共用的 ARM 运算。修改这些文件或[公共 ABI](../../include/recomp_module.h)时，按[构建说明](../build/README.md)重建受影响的目标。
-- 生成代码、中间文件和运行数据分别位于 `local/game/`、`build/` 和 `local/run/`。改动启动流程后做标题自检，改动调度、输入或渲染后再做[第一关回放](../testing/README.md)。
+- 生成代码放在 `build/game/`，回放和菜单测试输出放在 `build/run/`。试玩设置与存档位于 EXE 旁的 `data/`，截图和诊断日志位于 `captures/`。`local/` 只放分析数据和参考仓库。改动启动流程后做标题自检，改动调度、输入或渲染后再做[第一关回放](../testing/README.md)。

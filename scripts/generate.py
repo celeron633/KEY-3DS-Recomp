@@ -8,7 +8,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "build/tools"
-GAME = ROOT / "local/game"
+GAME = ROOT / "build/game"
 CODE_HASH = "243c7af060fedc05ce78142cab127cef71d9d9c4ee9748f22362dd1a2e6af9aa"
 
 
@@ -16,13 +16,13 @@ def build_tools():
     env = os.environ.copy()
     cargo = shutil.which("cargo")
     if not cargo:
-        probe = ROOT / "local/probe"
-        rust = probe / "rustup/toolchains/stable-x86_64-pc-windows-msvc/bin"
+        deps = ROOT / "build/deps"
+        rust = deps / "rust/bin"
         cargo = rust / "cargo.exe"
         if not cargo.is_file():
             raise SystemExit("Install Rust with the x64 MSVC toolchain and Cargo.")
         env["PATH"] = str(rust) + os.pathsep + env["PATH"]
-        env["CARGO_HOME"] = str(probe / "cargo")
+        env.setdefault("CARGO_HOME", str(deps / "cargo"))
     subprocess.run([cargo, "build", "--release", "--locked", "--target-dir", TOOLS],
                    cwd=ROOT, env=env, check=True)
 

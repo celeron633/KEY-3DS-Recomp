@@ -49,6 +49,11 @@ GameStart game_start;
 std::string gpu_description; // the GPU in use, for diagnostics
 std::filesystem::path game_path;
 
+std::string utf8_path(const std::filesystem::path &path) {
+    auto bytes = path.u8string();
+    return {bytes.begin(), bytes.end()};
+}
+
 // KEY3DS_DUMP_FRAMES=<dir>[:every]: saves screens as PNG (for headless testing)
 struct FrameDump {
     std::string dir;
@@ -690,25 +695,24 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
         start(cli_dump);
         std::_Exit(0);
     }
+    // Captures follow the executable even with a command-line ROM or a separate save directory.
+    const char *base = SDL_GetBasePath();
+    if (!base) fatal("Cannot locate KEY-3DS.exe: %s", SDL_GetError());
+    const auto bin = std::filesystem::u8path(base);
+    const auto captures = bin / "captures";
     auto load_settings = [&] {
         if (s.load()) return;
         if (!std::getenv("KEY3DS_HIDDEN")) fatal_hook = show_fatal;
         fatal("Cannot load settings. Check JSON syntax and permissions for %s.",
-              (platform::data_dir() / "settings.json").u8string().c_str());
+              utf8_path(platform::data_dir() / "settings.json").c_str());
     };
     if (cli_dump.empty()) {
-        // Resolve both layouts from the executable, independent of the shell's working directory.
-        const char *base = SDL_GetBasePath();
-        if (!base) fatal("Cannot locate KEY-3DS.exe: %s", SDL_GetError());
-        const auto bin = std::filesystem::u8path(base);
-        const auto root = (bin / "../..").lexically_normal();
         const bool packaged = std::filesystem::is_regular_file(bin / "game.cci") ||
                               std::filesystem::is_regular_file(bin / "game.3ds");
-        const bool development = !packaged && std::filesystem::is_regular_file(root / "src/game/be4e.cpp");
-        platform::set_play_directory(development ? root / "local/run/play" : bin / "data");
+        platform::set_play_directory(bin / "data");
         load_settings();
         std::string rom = s.rom;
-        if (rom.empty() && development) {
+        if (rom.empty() && !packaged) {
             std::ifstream path_file(bin / "rom.path");
             std::getline(path_file, rom);
         }
@@ -717,14 +721,14 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
         if (rom.empty()) {
             if (!std::getenv("KEY3DS_HIDDEN")) fatal_hook = show_fatal;
             fatal("No cartridge selected. Run python scripts/build.py --rom PATH or set game.rom in %s.",
-                  (platform::data_dir() / "settings.json").u8string().c_str());
+                  utf8_path(platform::data_dir() / "settings.json").c_str());
         }
         game_path = (bin / std::filesystem::u8path(rom)).lexically_normal();
         std::error_code ec;
         if (!std::filesystem::is_regular_file(game_path, ec)) {
             if (!std::getenv("KEY3DS_HIDDEN")) fatal_hook = show_fatal;
-            fatal("Missing BE4E cartridge: %s\nSet game.rom in %s.", game_path.u8string().c_str(),
-                  (platform::data_dir() / "settings.json").u8string().c_str());
+            fatal("Missing BE4E cartridge: %s\nSet game.rom in %s.", utf8_path(game_path).c_str(),
+                  utf8_path(platform::data_dir() / "settings.json").c_str());
         }
     } else {
         load_settings();
@@ -960,11 +964,11 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
                     }
                 }
                 if (e.key.scancode == SDL_SCANCODE_F12 && (e.key.mod & SDL_KMOD_SHIFT)) { // a burst: animations
-                    burst_dir = platform::data_dir() / "captures" / ("burst" + std::to_string(SDL_GetTicks()));
+                    burst_dir = captures / ("burst" + std::to_string(SDL_GetTicks()));
                     std::error_code ec;
                     std::filesystem::create_directories(burst_dir, ec);
                     burst_left = 90;
-                    pica::request_draw_burst(burst_dir.string(), 60);
+                    pica::request_draw_burst(burst_dir, 60);
                 } else if (e.key.scancode == SDL_SCANCODE_F12) {
                     capture_requested = true;
                 }
@@ -1153,26 +1157,26 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
             if (SDL_Surface *surface = SDL_RenderReadPixels(renderer, nullptr)) {
                 char file[16];
                 std::snprintf(file, sizeof file, "%03d.png", 90 - burst_left);
-                SDL_SavePNG(surface, (burst_dir / file).string().c_str());
+                SDL_SavePNG(surface, utf8_path(burst_dir / file).c_str());
                 SDL_DestroySurface(surface);
             }
-            if (--burst_left == 0) LOG("captured %s", burst_dir.string().c_str());
+            if (--burst_left == 0) LOG("captured %s", utf8_path(burst_dir).c_str());
         }
         if (capture_requested) { // F12: a screenshot plus what the scene detection saw, for tuning it
             capture_requested = false;
-            auto dir = platform::data_dir() / "captures";
+            const auto &dir = captures;
             std::error_code ec;
             std::filesystem::create_directories(dir, ec);
             std::string name = std::to_string(SDL_GetTicks());
             if (SDL_Surface *surface = SDL_RenderReadPixels(renderer, nullptr)) {
-                SDL_SavePNG(surface, (dir / (name + ".png")).string().c_str());
+                SDL_SavePNG(surface, utf8_path(dir / (name + ".png")).c_str());
                 SDL_DestroySurface(surface);
             }
-            pica::request_draw_log((dir / (name + "_draws.txt")).string());
+            pica::request_draw_log(dir / (name + "_draws.txt"));
             // what the game did lately and what each of its threads waits on, for bugs that build up
             // over a session (the map's missing chunks)
-            log_cfg::save_recent((dir / (name + "_recent.txt")).string().c_str());
-            if (std::FILE *f = std::fopen((dir / (name + "_threads.txt")).string().c_str(), "w")) {
+            log_cfg::save_recent(dir / (name + "_recent.txt"));
+            if (std::FILE *f = log_cfg::open_text(dir / (name + "_threads.txt"))) {
                 kernel::dump_threads(f);
                 std::fclose(f);
             }
@@ -1182,7 +1186,7 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
               << scene.top_3d_draws << "\nbottom_draws " << scene.bottom_draws << "\nbottom_textures";
             for (uint64_t t : scene.bottom_textures) f << " " << std::hex << t << std::dec;
             f << "\n";
-            LOG("captured %s", (dir / name).string().c_str());
+            LOG("captured %s", utf8_path(dir / name).c_str());
         }
         SDL_RenderPresent(renderer); // paced by vsync
     }

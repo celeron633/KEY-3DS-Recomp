@@ -91,5 +91,5 @@ target_link_libraries(osd_test PRIVATE imgui_sdl SDL3::SDL3-shared nlohmann_json
 target_compile_options(osd_test PRIVATE /utf-8)
 add_custom_target(check_osd
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SDL3::SDL3-shared>" "$<TARGET_FILE_DIR:osd_test>"
-    COMMAND osd_test "${PROJECT_SOURCE_DIR}/local/run"
+    COMMAND osd_test "${PROJECT_SOURCE_DIR}/build/run"
     DEPENDS osd_test VERBATIM)

@@ -11,7 +11,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(KEY3DS_BIN_DIR "${PROJECT_SOURCE_DIR}/build/bin" CACHE PATH "Executable and game module directory")
-set(KEY3DS_GENERATED_DIR "${PROJECT_SOURCE_DIR}/local/game/generated" CACHE PATH "Generated BE4E translation units")
+set(KEY3DS_GENERATED_DIR "${PROJECT_SOURCE_DIR}/build/game/generated" CACHE PATH "Generated BE4E translation units")
 option(KEY_BUILD_HOST "Build the SDL3 host" ON)
 option(KEY_BUILD_MODULE "Compile the local, generated BE4E game module" OFF)
 

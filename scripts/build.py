@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 from cartridge import cartridge
-from generate import generate
+from generate import GAME, generate
 from package import package
 from windows import msvc
 
@@ -16,6 +16,7 @@ def compile_target(project: str, target: str, jobs: int):
     build = ROOT / "build" / project
     subprocess.run([
         "cmake", "-S", ROOT, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+        f"-DKEY3DS_GENERATED_DIR={GAME / 'generated'}",
         "-DKEY_BUILD_HOST=" + ("ON" if project == "host" else "OFF"),
         "-DKEY_BUILD_MODULE=" + ("ON" if project == "module" else "OFF"),
     ], check=True)

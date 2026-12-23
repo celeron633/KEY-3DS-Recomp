@@ -283,7 +283,8 @@ bool fills_screen(const std::vector<Vertex> &tris) {
 // ---- draw log: every draw of one frame, written with an F12 capture ----
 
 std::mutex draw_log_lock;
-std::string draw_log_path, draw_log_text;
+std::filesystem::path draw_log_path;
+std::string draw_log_text;
 int draw_log_state = 0; // 0 off, 1 armed (starts with the next top frame), 2 recording
 struct DrawStats {
     uint32_t tris, behind; // triangles, and those with a vertex behind the eye (w <= 0)
@@ -703,10 +704,10 @@ void process_command_list(uint32_t addr, uint32_t size) {
 std::atomic<int64_t> time_commands{0}, time_raster{0}, time_transfer{0}, time_setup{0}, time_vertices{0}, vertex_count{0};
 
 // a burst: the next `frames` top frames, one after another, as <dir>/000_draws.txt and on
-std::string draw_burst_dir;
+std::filesystem::path draw_burst_dir;
 int draw_burst_left = 0, draw_burst_at = 0;
 
-void request_draw_log(const std::string &path) {
+void request_draw_log(const std::filesystem::path &path) {
     std::lock_guard lk(draw_log_lock);
     draw_log_path = path, draw_log_text.clear();
     draw_log_state = 1;
@@ -717,12 +718,12 @@ void draw_log_note(const char *line) {
     if (draw_log_state == 2) draw_log_text += line;
 }
 
-void request_draw_burst(const std::string &dir, int frames) {
+void request_draw_burst(const std::filesystem::path &dir, int frames) {
     std::lock_guard lk(draw_log_lock);
     draw_burst_dir = dir, draw_burst_left = frames, draw_burst_at = 0;
     char name[16];
-    std::snprintf(name, sizeof name, "/%03d_draws.txt", draw_burst_at++);
-    draw_log_path = dir + name, draw_log_text.clear();
+    std::snprintf(name, sizeof name, "%03d_draws.txt", draw_burst_at++);
+    draw_log_path = dir / name, draw_log_text.clear();
     draw_log_state = 1;
 }
 
@@ -731,7 +732,7 @@ void scene_frame_done(LcdTarget target) {
     if (target == LcdTarget::Top && draw_log_state) {
         std::lock_guard lk(draw_log_lock);
         if (draw_log_state == 2) {
-            if (FILE *f = std::fopen(draw_log_path.c_str(), "w")) {
+            if (FILE *f = log_cfg::open_text(draw_log_path)) {
                 std::fputs("# every draw of one top-screen frame, in order. x/y: normalized device coordinates of\n"
                            "# the vertices in front of the eye; on the top screen x runs along its height (-1 =\n"
                            "# bottom) and y along its width\n", f);
@@ -741,8 +742,8 @@ void scene_frame_done(LcdTarget target) {
             draw_log_state = 0;
             if (--draw_burst_left > 0) { // the next frame of a burst
                 char name[16];
-                std::snprintf(name, sizeof name, "/%03d_draws.txt", draw_burst_at++);
-                draw_log_path = draw_burst_dir + name, draw_log_text.clear();
+                std::snprintf(name, sizeof name, "%03d_draws.txt", draw_burst_at++);
+                draw_log_path = draw_burst_dir / name, draw_log_text.clear();
                 draw_log_state = 2;
             }
         } else {

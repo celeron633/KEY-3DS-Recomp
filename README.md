@@ -57,15 +57,15 @@ Extract the entire `build/package/KEY-3DS-win64.zip` archive and double-click `K
 
 Press Esc to open the menu. Use Q / E to switch tabs, arrows to select and adjust, and Enter to confirm. S saves, D discards pending changes, and Esc saves and closes. Gameplay continues in the background.
 
-Launching the EXE directly creates `local/run/play/settings.json` on first use. Internal resolution defaults to 2×. The runtime uses the dump selected at build time unless `game.rom` specifies an absolute path or a path relative to the EXE. Clear this setting if an older configuration still points to a previous dump.
+Launching the EXE directly creates `build/bin/data/settings.json` on first use. Internal resolution defaults to 2×. The runtime uses the dump selected at build time unless `game.rom` specifies an absolute path or a path relative to the EXE. Clear this setting if an older configuration still points to a previous dump.
 
-Saves are stored in `local/run/play/state/games/00040000001d1e00/save/`. Automated replays use separate save directories.
+Saves are stored in `build/bin/data/state/games/00040000001d1e00/save/`. Automated replays use separate save directories.
 
 ## Testing and development
 
-From the project root, run `python tests/replay/run.py check` for a 600-frame title screen check or `python tests/replay/run.py stage` for an 8,300-frame replay through the start of the first stage. Logs and screenshots are saved under `local/run/replay-*/`.
+From the project root, run `python tests/replay/run.py check` for a 600-frame title screen check or `python tests/replay/run.py stage` for an 8,300-frame replay through the start of the first stage. Logs and screenshots are saved under `build/run/replay-*/`.
 
-When a function entry is missing from the native module, the host falls back to the ARM11 interpreter. During normal play, the first miss creates `local/run/play/arm-misses.tsv` with the address, instruction set, and link register.
+When a function entry is missing from the native module, the host falls back to the ARM11 interpreter. During normal play, the first miss creates `build/bin/data/arm-misses.tsv` with the address, instruction set, and link register.
 
 Further documentation is in Simplified Chinese.
 

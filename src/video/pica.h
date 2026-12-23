@@ -4,6 +4,7 @@
 // the same memory the game does.
 #include <atomic>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -25,9 +26,9 @@ struct SceneInfo {
 };
 SceneInfo scene_info();
 // records every draw of the next top-screen frame into a text file (F12 captures)
-void request_draw_log(const std::string &path);
+void request_draw_log(const std::filesystem::path &path);
 // the same for the next `frames` top frames in a row: <dir>/000_draws.txt, 001_draws.txt, ...
-void request_draw_burst(const std::string &dir, int frames);
+void request_draw_burst(const std::filesystem::path &dir, int frames);
 // adds a line to the draw log being recorded (the renderer's own decisions)
 void draw_log_note(const char *line);
 // The two screens can share a source surface. Only the rotated output identifies the LCD.

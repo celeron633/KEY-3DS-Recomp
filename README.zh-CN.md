@@ -57,15 +57,15 @@ python scripts/build.py package --rom "D:/Games/BE4E.3ds"
 
 按 Esc 打开菜单，Q / E 翻页，方向键选择和调整，Enter 确认。S 保存，D 放弃未保存的修改，Esc 保存并关闭。菜单打开时游戏继续运行。可在「基本」页开启帧率显示。
 
-首次直接启动会创建 `local/run/play/settings.json`，内部分辨率默认为 2×。默认使用构建时传入的镜像。[配置文件](docs/build/README.md#配置文件)中的 `game.rom` 优先级更高，支持绝对路径或相对 EXE 的路径。若旧配置仍指向原镜像，清空该值即可跟随构建路径。
+首次直接启动会创建 `build/bin/data/settings.json`，内部分辨率默认为 2×。默认使用构建时传入的镜像。[配置文件](docs/build/README.md#配置文件)中的 `game.rom` 优先级更高，支持绝对路径或相对 EXE 的路径。若旧配置仍指向原镜像，清空该值即可跟随构建路径。
 
-试玩存档位于 `local/run/play/state/games/00040000001d1e00/save/`。自动回放使用独立的存档目录。
+试玩存档位于 `build/bin/data/state/games/00040000001d1e00/save/`。自动回放使用独立的存档目录。
 
 ## 自检与开发
 
-在项目根目录运行 `python tests/replay/run.py check` 可检查标题画面（600 帧），运行 `python tests/replay/run.py stage` 可回放至第一关（8,300 帧）。日志和截图保存在 `local/run/replay-*/`。
+在项目根目录运行 `python tests/replay/run.py check` 可检查标题画面（600 帧），运行 `python tests/replay/run.py stage` 可回放至第一关（8,300 帧）。日志和截图保存在 `build/run/replay-*/`。
 
-游戏运行时查不到已重编译的函数入口，会自动使用 [ARM11 解释器](docs/architecture/README.md#arm-和-thumb-回退)。正常试玩时，首次遇到遗漏会创建 `local/run/play/arm-misses.tsv`，记录地址、指令集和返回位置。
+游戏运行时查不到已重编译的函数入口，会自动使用 [ARM11 解释器](docs/architecture/README.md#arm-和-thumb-回退)。正常试玩时，首次遇到遗漏会创建 `build/bin/data/arm-misses.tsv`，记录地址、指令集和返回位置。
 
 [构建说明](docs/build/README.md) · [运行时架构](docs/architecture/README.md) · [C++ 文件索引](docs/development/README.md) · [测试记录](docs/testing/README.md) · [文档首页](docs/README.md)
 
