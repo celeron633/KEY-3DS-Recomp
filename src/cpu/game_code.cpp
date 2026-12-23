@@ -40,7 +40,7 @@ bool load_module(const std::string &binary, std::string *why) {
     auto entry = reinterpret_cast<RecompModuleEntry>(SDL_LoadFunction(so, KEY3DS_MODULE_ENTRY));
     if (!entry) {
         SDL_UnloadObject(so);
-        *why = path + " is not a KEY-3DS module. Rebuild it with scripts/windows/build-module.cmd.";
+        *why = path + " is not a KEY-3DS module. Rebuild it with python scripts/build.py module.";
         return false;
     }
     const RecompHost host = {KEY3DS_MODULE_VERSION, recomp_mem, recomp_svc, recomp_call_indirect,

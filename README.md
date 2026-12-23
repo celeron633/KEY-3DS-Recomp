@@ -12,33 +12,30 @@ If you've already built the game on this PC, double-click `build/bin/KEY-3DS.exe
 
 ### 1. Prepare your cartridge dump
 
-Use your own decrypted US cartridge dump (`CTR-P-BE4E`) without updates. Check the [version and file hashes](docs/architecture/be4e.md), then place the file at either path. If both exist, the default is `.cci`.
-
-```text
-local/dumped/Kirby's Extra Epic Yarn.cci
-local/dumped/Kirby's Extra Epic Yarn.3ds
-```
+Use your own decrypted US cartridge dump (`CTR-P-BE4E`) without updates. Check the [version and file hashes](docs/architecture/be4e.md). You can keep your `.cci` or `.3ds` file under its current name and location.
 
 ### 2. Install the build tools
 
-Install the MSVC x64 tools and Windows SDK from Visual Studio, plus CMake 3.24+, Ninja, Python 3, and the Rust MSVC toolchain with Cargo. The scripts set up SDL3, Dear ImGui and nlohmann/json automatically. The first build needs internet access to fetch dependencies.
+On Windows x64, install the MSVC x64 tools and Windows SDK from Visual Studio, plus CMake 3.24+, Ninja, Python 3, and the Rust MSVC toolchain with Cargo. The scripts set up SDL3, Dear ImGui and nlohmann/json automatically. The first build needs internet access to fetch dependencies.
 
 ### 3. Build and launch
 
-Open PowerShell in the project root and run the commands below in order.
+Run these commands from the project root. Replace the example path with your dump's path. Relative paths are resolved from the directory where you run the command.
 
-```powershell
-.\scripts\windows\generate.cmd       # Extract the program and generate C code
-.\scripts\windows\build-module.cmd   # Build the game module, be4e.dll
-.\scripts\windows\build.cmd          # Build the runtime, KEY-3DS.exe
-.\build\bin\KEY-3DS.exe
+```text
+python scripts/build.py --rom "D:/Games/BE4E.3ds"
+build\bin\KEY-3DS.exe
 ```
 
-Keep the dump in place after building. The runtime reads game assets from it each time you play. This repository contains no cartridge dump, generated game code, or game DLL.
+The script extracts the program, generates C code, and builds the game module and runtime. Keep the dump in place. The runtime reads game assets from it each time you play. This repository contains no cartridge dump, generated game code, or game DLL.
 
 ### 4. Build a portable ZIP
 
-Run [scripts/windows/package.cmd](scripts/windows/package.cmd) to create `build/package/KEY-3DS-win64.zip`. Extract the entire archive and double-click `KEY-3DS.exe`. The ZIP includes your personal cartridge dump and game module. Keep it private. Existing saves and settings stay on the build machine.
+```text
+python scripts/build.py package --rom "D:/Games/BE4E.3ds"
+```
+
+Extract the entire `build/package/KEY-3DS-win64.zip` archive and double-click `KEY-3DS.exe`. The ZIP includes your personal cartridge dump and game module. Keep it private. Existing saves and settings stay on the build machine.
 
 ## Default controls
 
@@ -54,13 +51,13 @@ Run [scripts/windows/package.cmd](scripts/windows/package.cmd) to create `build/
 
 Press Esc to open the menu. Use Q / E to switch tabs, arrows to select and adjust, and Enter to confirm. S saves, D discards pending changes, and Esc saves and closes. Gameplay continues in the background.
 
-Launching the EXE directly creates `local/run/play/settings.json` on first use. Set `game.rom` to an absolute path or a path relative to the EXE. Internal resolution (`graphics.resolution`) defaults to 2×. [Play.cmd](Play.cmd) is an optional shortcut. Playing requires no PowerShell scripts.
+Launching the EXE directly creates `local/run/play/settings.json` on first use. Internal resolution defaults to 2×. The runtime uses the dump selected at build time unless `game.rom` specifies an absolute path or a path relative to the EXE. Clear this setting if an older configuration still points to a previous dump.
 
 Saves are stored in `local/run/play/state/games/00040000001d1e00/save/`. Automated replays use separate save directories.
 
 ## Testing and development
 
-From the project root, run `.\tests\replay\run.ps1 -Mode check` for a 600-frame title screen check or `.\tests\replay\run.ps1 -Mode stage` for an 8,300-frame replay through the start of the first stage. Logs and screenshots are saved under `local/run/replay-*/`.
+From the project root, run `python tests/replay/run.py check` for a 600-frame title screen check or `python tests/replay/run.py stage` for an 8,300-frame replay through the start of the first stage. Logs and screenshots are saved under `local/run/replay-*/`.
 
 When a function entry is missing from the native module, the host falls back to the ARM11 interpreter. During normal play, the first miss creates `local/run/play/arm-misses.tsv` with the address, instruction set, and link register.
 

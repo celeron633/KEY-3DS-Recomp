@@ -76,7 +76,7 @@ Windows 堆和线程栈的别名映射在 [platform/windows/alias.inc](../../src
 | [video/widescreen.cpp](../../src/video/widescreen.cpp) | 管理上屏宽屏边距、内部倍率和增强渲染目标，协调清屏、显示传输与客体内存同步。 |
 | [video/upscale.cpp](../../src/video/upscale.cpp) | 可选的纹理放大任务队列。后台调用外部工具并缓存结果，缺少工具时关闭该功能。 |
 
-硬件后端使用的 GLSL 位于 [video/gpu/shaders/](../../src/video/gpu/shaders)。修改后用 [build-shaders.sh](../../scripts/build-shaders.sh) 更新嵌入的 SPIR-V 数据。这里的着色器与游戏上传的顶点程序分开维护。
+硬件后端使用的 GLSL 位于 [video/gpu/shaders/](../../src/video/gpu/shaders)。修改后安装 glslc，在 Windows x64 项目根目录运行 [python scripts/build-shaders.py](../../scripts/build-shaders.py) 更新嵌入的 SPIR-V 数据。这里的着色器与游戏上传的顶点程序分开维护。
 
 ## 前端与平台
 

@@ -9,18 +9,14 @@
 
 ## 构建与运行
 
-在 Windows x64 上安装 MSVC、Windows SDK、CMake 3.24+、Ninja、Python 3、Rust MSVC 工具链和 Cargo。在项目根目录打开 PowerShell。
+在 Windows x64 上安装 MSVC、Windows SDK、CMake 3.24+、Ninja、Python 3、Rust MSVC 工具链和 Cargo。在项目根目录执行以下命令，将示例路径换成自己导出的已解密美版 BE4E 镜像（`.cci` 或 `.3ds`），不叠加更新包。
 
-将自己导出的已解密美版 BE4E 卡带镜像放到 `local/dumped/Kirby's Extra Epic Yarn.cci` 或同名 `.3ds`，不叠加更新包。运行时仍需从镜像读取游戏资源。
-
-```powershell
-.\scripts\windows\generate.cmd      # 提取游戏程序并生成 C 代码
-.\scripts\windows\build-module.cmd  # 编译游戏模块 be4e.dll
-.\scripts\windows\build.cmd         # 编译 SDL3 宿主
-.\build\bin\KEY-3DS.exe             # 读取 settings.json 并启动游戏
+```text
+python scripts/build.py --rom "D:/Games/BE4E.3ds"
+build\bin\KEY-3DS.exe
 ```
 
-只修改宿主时，重新运行 `build.cmd` 即可。新增宿主源文件后，更新 `src/CMakeLists.txt`。本机构建首次直接启动时会创建 `local/run/play/settings.json`。
+仅修改宿主时运行 `python scripts/build.py host`，仅重编模块时运行 `python scripts/build.py module`。新增宿主源文件后，更新 `src/CMakeLists.txt`。本机构建首次直接启动时会创建 `local/run/play/settings.json`，其中 `game.rom` 为空时读取 `build/bin/rom.path` 记录的原镜像。
 
 ## 代码风格与命名
 
@@ -30,12 +26,12 @@
 
 独立 C++ 测试放在 `tests/<模块>/<功能>.cpp`，可执行目标命名为 `<功能>_test`，CMake 检查目标命名为 `check_<功能>`。构建宿主后，可运行以下检查，无需卡带镜像。
 
-```powershell
-cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build build\host --target check_fallback check_texture check_osd"
+```text
+python scripts/build.py check
 ```
 
-- 修改启动流程后，运行 `.\tests\replay\run.ps1 -Mode check`，核对标题画面和下屏的 Begin 按钮。
-- 修改输入、渲染或调度后，运行 `.\tests\replay\run.ps1 -Mode stage`。对比 `local/run/replay-*/frames/` 中的截图，确认角色移动、场景滚动和下屏 Treasures 栏显示正常。详见[测试与验收](docs/testing/README.md)。
+- 修改启动流程后，运行 `python tests/replay/run.py check`，核对标题画面和下屏的 Begin 按钮。
+- 修改输入、渲染或调度后，运行 `python tests/replay/run.py stage`。对比 `local/run/replay-*/frames/` 中的截图，确认角色移动、场景滚动和下屏 Treasures 栏显示正常。详见[测试与验收](docs/testing/README.md)。
 
 ## 提交与合并请求
 

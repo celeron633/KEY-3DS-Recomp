@@ -664,7 +664,7 @@ void present_gpu(int screen, SDL_GPUTexture *texture, int width, int height) {
     if (screen == 0) frame_ready.notify_one();
 }
 
-void run(GameStart start, const char *cli_dump) {
+void run(GameStart start, const std::filesystem::path &cli_dump) {
     game_start = start;
     // SDL's internal checks (on in some distributions' builds of SDL) go to the log instead of
     // stopping everything with a dialog: the window's renderer trips one for a frame whenever the
@@ -677,7 +677,7 @@ void run(GameStart start, const char *cli_dump) {
         nullptr);
     Settings &s = settings();
     if (std::getenv("KEY3DS_HEADLESS")) {
-        if (!cli_dump) fatal("headless mode needs the dump path on the command line");
+        if (cli_dump.empty()) fatal("headless mode needs the dump path on the command line");
         if (std::getenv("KEY3DS_WIDESCREEN")) pica::set_widescreen(true);
         if (const char *scale = std::getenv("KEY3DS_SCALE")) pica::set_resolution_scale(std::atoi(scale));
         start(cli_dump);
@@ -686,7 +686,7 @@ void run(GameStart start, const char *cli_dump) {
     SDL_SetAppMetadata("KEY-3DS", nullptr, "org.key3ds.recomp");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) {
         LOG("no window (%s); running headless", SDL_GetError());
-        if (!cli_dump) fatal("no window and no dump path given");
+        if (cli_dump.empty()) fatal("no window and no dump path given");
         start(cli_dump);
         std::_Exit(0);
     }
@@ -696,7 +696,7 @@ void run(GameStart start, const char *cli_dump) {
         fatal("Cannot load settings. Check JSON syntax and permissions for %s.",
               (platform::data_dir() / "settings.json").u8string().c_str());
     };
-    if (!cli_dump) {
+    if (cli_dump.empty()) {
         // Resolve both layouts from the executable, independent of the shell's working directory.
         const char *base = SDL_GetBasePath();
         if (!base) fatal("Cannot locate KEY-3DS.exe: %s", SDL_GetError());
@@ -706,14 +706,20 @@ void run(GameStart start, const char *cli_dump) {
                               std::filesystem::is_regular_file(bin / "game.3ds");
         const bool development = !packaged && std::filesystem::is_regular_file(root / "src/game/be4e.cpp");
         platform::set_play_directory(development ? root / "local/run/play" : bin / "data");
-        const std::string stem = development ? "../../local/dumped/Kirby's Extra Epic Yarn" : "game";
-        const auto cci = stem + ".cci", three_ds = stem + ".3ds";
-        const auto &default_rom = !std::filesystem::is_regular_file(bin / cci) &&
-                                  std::filesystem::is_regular_file(bin / three_ds) ? three_ds : cci;
-        s.rom = default_rom;
         load_settings();
-        if (s.rom.empty()) s.rom = default_rom;
-        game_path = (bin / std::filesystem::u8path(s.rom)).lexically_normal();
+        std::string rom = s.rom;
+        if (rom.empty() && development) {
+            std::ifstream path_file(bin / "rom.path");
+            std::getline(path_file, rom);
+        }
+        if (rom.empty() && packaged)
+            rom = std::filesystem::is_regular_file(bin / "game.cci") ? "game.cci" : "game.3ds";
+        if (rom.empty()) {
+            if (!std::getenv("KEY3DS_HIDDEN")) fatal_hook = show_fatal;
+            fatal("No cartridge selected. Run python scripts/build.py --rom PATH or set game.rom in %s.",
+                  (platform::data_dir() / "settings.json").u8string().c_str());
+        }
+        game_path = (bin / std::filesystem::u8path(rom)).lexically_normal();
         std::error_code ec;
         if (!std::filesystem::is_regular_file(game_path, ec)) {
             if (!std::getenv("KEY3DS_HIDDEN")) fatal_hook = show_fatal;

@@ -1,13 +1,13 @@
 # 回放与验收
 
-在 Windows x64 项目根目录使用 PowerShell。自检通过[回放脚本](../../tests/replay/run.ps1)运行，截图和日志位于 `local/run/replay-*/`。
+在 Windows x64 项目根目录运行[回放脚本](../../tests/replay/run.py)。脚本默认使用构建时记录的镜像，可追加 `--rom "D:/Games/BE4E.3ds"` 临时指定其他路径。截图和日志位于 `local/run/replay-*/`。
 
-```powershell
-.\tests\replay\run.ps1 -Mode check   # 600 帧，核对标题和 Begin 按钮
-.\tests\replay\run.ps1 -Mode stage   # 8,300 帧，进入 Patch Castle 并向右移动
+```text
+python tests/replay/run.py check
+python tests/replay/run.py stage
 ```
 
-脚本检查进程退出码、Vulkan、39,940 个函数、共享字体和末帧文件。还需核对上屏角色位移、场景滚动和下屏 Treasures 栏。回放使用虚拟音频设备，未验证真实音频输出。
+`check` 在第 600 帧核对标题和 Begin 按钮。`stage` 回放 8,300 帧，进入 Patch Castle 并向右移动。脚本检查进程退出码、Vulkan、39,940 个函数、共享字体和末帧文件。还需核对上屏角色位移、场景滚动和下屏 Treasures 栏。回放使用虚拟音频设备，未验证真实音频输出。
 
 回放默认开启 `KEY3DS_FPS=1`。每 300 次 VBlank 按实际经过时间统计一次。脚本还会检查双屏都有绘制，并检查最后一个窗口的上屏帧率是否大于 0 且不超过 35，防止把下屏重复计入。此上限只用于发现误计，不代表流畅度达标。
 
@@ -16,35 +16,31 @@
 
 2026-12-23，Windows x64、RTX 3060、Vulkan 2× 两项均通过。[标题](../../local/run/replay-20261223-140301-757/frames/scene_0.png) · [关卡起点](../../local/run/replay-20261223-140245-368/frames/scene_76.png) · [向右移动后](../../local/run/replay-20261223-140245-368/frames/scene_82.png) · [日志](../../local/run/replay-20261223-140245-368/boot.log)
 
-## 游戏内设置
+## 无镜像检查
 
-Windows x64 构建宿主后，在根目录运行以下命令。测试使用隐藏窗口和独立配置，无需镜像。它检查菜单输入、保存与撤销、按键交换、配置重读和画布恢复。检查 `local/run/osd-test/` 中的截图，确认竖排与横向窗口都能完整显示菜单。
+在 Windows x64 项目根目录运行以下命令，构建宿主并执行 `check_fallback`、`check_texture` 和 `check_osd`。
 
-```powershell
-cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build build\host --target check_osd"
+```text
+python scripts/build.py check
 ```
+
+### 游戏内设置
+
+测试使用隐藏窗口和独立配置，无需镜像。它检查菜单输入、保存与撤销、按键交换、配置重读和画布恢复。检查 `local/run/osd-test/` 中的截图，确认竖排与横向窗口都能完整显示菜单。
 
 2026-12-23，Windows x64 菜单测试通过，已检查[竖排基本页](../../local/run/osd-test/basic.png)和[横向图形页](../../local/run/osd-test/graphics.png)。键盘和手柄事件由测试程序生成，未用实体手柄验收。集成菜单后的 8,300 帧回放进入 Patch Castle，确认[起点](../../local/run/replay-20261223-152531-542/frames/scene_76.png)和[移动后](../../local/run/replay-20261223-152531-542/frames/scene_82.png)的位置发生变化。
 
-## ETC 纹理解码
+### ETC 纹理解码
 
-在 Windows x64 项目根目录构建宿主后，用 PowerShell 运行以下检查。测试用固定种子生成 ETC1 和 ETC1A4 纹理，覆盖单列和多列 8×8 图块，要求批量解码的每个 RGBA 像素与软件逐点采样一致。2026-12-23 已通过。
+测试用固定种子生成 ETC1 和 ETC1A4 纹理，覆盖单列和多列 8×8 图块，要求批量解码的每个 RGBA 像素与软件逐点采样一致。2026-12-23 已通过。
 
-```powershell
-cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build build\host --target check_texture"
+### ARM 解释器回退
+
+[专项测试](../../tests/cpu/fallback.cpp)使用合成指令和模拟函数表。检查普通查表、ARM 与 Thumb 互调、系统调用、寄存器、尾调用、手动设置 LR、日志去重，以及越界、未对齐取指、跨页访问、未定义指令和死循环的退出诊断。还可在构建完成后用镜像执行以下额外回放，强制入口 `0x00100000` 使用解释器，要求回放到标题画面，并在回放目录的 `data/arm-misses.tsv` 中看到 `test` 记录。
+
+```text
+python tests/replay/run.py check --interpret-entry
 ```
-
-## ARM 解释器回退
-
-在 Windows x64 项目根目录构建宿主后，用 PowerShell 运行以下检查。
-
-```powershell
-cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build build\host --target check_fallback"
-$env:KEY3DS_INTERPRET_ENTRY='1'
-try { .\tests\replay\run.ps1 -Mode check } finally { Remove-Item Env:KEY3DS_INTERPRET_ENTRY }
-```
-
-[专项测试](../../tests/cpu/fallback.cpp)使用合成指令和模拟函数表。检查普通查表、ARM 与 Thumb 互调、系统调用、寄存器、尾调用、手动设置 LR、日志去重，以及越界、未对齐取指、跨页访问、未定义指令和死循环的退出诊断。第二条检查强制入口 `0x00100000` 使用解释器，要求回放到标题画面，并在回放目录的 `data/arm-misses.tsv` 中看到 `test` 记录。
 
 2026-12-23，Windows x64 的 C++ 解释器专项测试通过，覆盖算术标志、带符号加载、独占读写、单精度和双精度运算及 Thumb 长调用。默认配置的 8,300 帧回放进入 Patch Castle 并确认角色向右移动，期间未发现真实遗漏。[关卡起点](../../local/run/replay-20261223-143622-824/frames/scene_76.png) · [向右移动后](../../local/run/replay-20261223-143622-824/frames/scene_82.png)
 

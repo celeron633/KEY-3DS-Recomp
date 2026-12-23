@@ -2,7 +2,7 @@
 # target consumes them. RecompHost callbacks are provided by the executable.
 foreach(required IN ITEMS lookup.c funcs.h)
     if(NOT EXISTS "${KEY3DS_GENERATED_DIR}/${required}")
-        message(FATAL_ERROR "Missing ${required} in KEY3DS_GENERATED_DIR. Run scripts/windows/generate.cmd first.")
+        message(FATAL_ERROR "Missing ${required} in KEY3DS_GENERATED_DIR. Run python scripts/build.py generate --rom <path> first.")
     endif()
 endforeach()
 file(GLOB chunks CONFIGURE_DEPENDS "${KEY3DS_GENERATED_DIR}/recomp_*.c")

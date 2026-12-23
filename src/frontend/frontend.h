@@ -39,6 +39,6 @@ void play_audio(const int16_t *samples, int frames);
 
 // Runs the supplied game on the SDL game thread, or here in headless mode.
 using GameStart = void (*)(const std::filesystem::path &dump);
-[[noreturn]] void run(GameStart start, const char *cli_dump);
+[[noreturn]] void run(GameStart start, const std::filesystem::path &cli_dump);
 
 } // namespace frontend

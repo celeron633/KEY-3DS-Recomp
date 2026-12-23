@@ -1,14 +1,12 @@
-"""Locate the base BE4E cartridge used by generation and packaging."""
+"""Resolve a user-supplied cartridge relative to the invoking directory."""
+import argparse
 from pathlib import Path
 
 
-def cartridge(directory: Path) -> Path:
-    for suffix in (".cci", ".3ds"):
-        path = directory / ("Kirby's Extra Epic Yarn" + suffix)
-        if path.is_file():
-            return path
-    raise SystemExit(f"Missing Kirby's Extra Epic Yarn.cci or .3ds in {directory}")
-
-
-if __name__ == "__main__":
-    print(cartridge(Path(__file__).resolve().parents[1] / "local/dumped"))
+def cartridge(value: str) -> Path:
+    path = Path(value).expanduser().resolve()
+    if path.suffix.lower() not in (".cci", ".3ds"):
+        raise argparse.ArgumentTypeError("Expected a .cci or .3ds cartridge")
+    if not path.is_file() or not path.stat().st_size:
+        raise argparse.ArgumentTypeError(f"Missing or empty cartridge: {path}")
+    return path

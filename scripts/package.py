@@ -4,38 +4,35 @@ import tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from cartridge import cartridge
-
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "build/bin"
 PORTABLE = ROOT / "scripts/windows/portable"
 OUTPUT = ROOT / "build/package/KEY-3DS-win64.zip"
 
 
-def payload():
+def payload(rom: Path):
     files = {name: BIN / name for name in (
         "KEY-3DS.exe", "modules/be4e.dll", "SDL3.dll",
         "LICENSE", "SDL3-LICENSE.txt", "IMGUI-LICENSE.txt", "JSON-LICENSE.txt", "THIRD-PARTY.txt",
     )}
     redist = os.environ.get("VCToolsRedistDir")
     if not redist:
-        raise SystemExit("Run scripts/windows/package.cmd to load the MSVC environment.")
+        raise SystemExit("Install the MSVC x64 redistributable files or set VCToolsRedistDir.")
     crt = list((Path(redist) / "x64").glob("Microsoft.VC*.CRT"))
     if len(crt) != 1:
         raise SystemExit(f"Expected one x64 MSVC CRT directory in {redist}")
     for name in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
         files[name] = crt[0] / name
     files["README.txt"] = PORTABLE / "README.txt"
-    rom = cartridge(ROOT / "local/dumped")
-    files["game" + rom.suffix] = rom
+    files["game" + rom.suffix.lower()] = rom
     for path in files.values():
         if not path.is_file() or not path.stat().st_size:
             raise SystemExit(f"Missing or empty package input: {path}")
     return files
 
 
-def main():
-    files = payload()
+def package(rom: Path):
+    files = payload(rom)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     # Keep the previous playable ZIP intact if writing or validation fails.
     with tempfile.TemporaryDirectory(dir=OUTPUT.parent) as temp:
@@ -57,4 +54,12 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    from cartridge import cartridge
+    from windows import msvc
+
+    parser = argparse.ArgumentParser(description="Package existing binaries. Use build.py package for a full build.")
+    parser.add_argument("--rom", required=True, type=cartridge)
+    args = parser.parse_args()
+    msvc.configure()
+    package(args.rom)

@@ -9,8 +9,8 @@
 #include "net/air.h"
 
 #include <csignal>
-#include <cstring>
 #include <cstdlib>
+#include <filesystem>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -146,28 +146,33 @@ void install_fault_handler() {}
 #endif
 } // namespace
 
+#ifdef _WIN32
+int wmain(int argc, wchar_t **argv) {
+#else
 int main(int argc, char **argv) {
+#endif
     log_cfg::init();
     install_fault_handler();
-    const char *dump = nullptr;
+    std::filesystem::path dump;
     for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--play") == 0) continue;
-        if (std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0) {
-            std::printf("KEY-3DS - %s (USA)\nUsage: %s [--play] [BE4E.cci|BE4E.3ds]\n"
+        const std::filesystem::path arg(argv[i]);
+        if (arg == "--play") continue;
+        if (arg == "--help" || arg == "-h") {
+            std::printf("KEY-3DS - %s (USA)\nUsage: KEY-3DS [--play] [BE4E.cci|BE4E.3ds]\n"
                         "Without a path, use game.rom in settings.json or the default cartridge. Esc opens settings.\n"
-                        "GPL-3.0-only. See LICENSE and THIRD-PARTY.txt.\n", be4e::title, argv[0]);
+                        "GPL-3.0-only. See LICENSE and THIRD-PARTY.txt.\n", be4e::title);
             return 0;
         }
-        if (dump || argv[i][0] == '-') {
+        if (!dump.empty() || arg.empty() || argv[i][0] == '-') {
             std::fprintf(stderr, "Expected one unmodified BE4E USA dump. See --help.\n");
             return 2;
         }
-        dump = argv[i];
+        dump = arg;
     }
 #ifdef _WIN32
     // Explorer allocates a private console. Keep an existing terminal and redirected test output.
     DWORD processes[2];
-    if (!dump && !std::getenv("KEY3DS_HIDDEN") && GetConsoleProcessList(processes, 2) == 1)
+    if (dump.empty() && !std::getenv("KEY3DS_HIDDEN") && GetConsoleProcessList(processes, 2) == 1)
         FreeConsole();
 #endif
     frontend::run(game_main, dump);
