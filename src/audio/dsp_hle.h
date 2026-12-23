@@ -12,7 +12,7 @@ constexpr int SAMPLE_RATE = 32728;
 
 // clears all voices and mixer state (the game (re)initialized the DSP)
 void reset();
-// produces one audio frame; called with the kernel lock held
-void tick();
+// Mix one frame under the kernel lock. Only a fresh guest submission gets a pipe interrupt.
+bool tick();
 
 } // namespace audio

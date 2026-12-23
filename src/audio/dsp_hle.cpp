@@ -443,6 +443,7 @@ struct Mixer {
 
 Voice voices[SOURCES];
 Mixer mixer;
+int last_frame = -1;
 
 // the region the game wrote most recently (larger frame counter, with wraparound)
 bool region1_is_current() {
@@ -457,29 +458,39 @@ int16_t clamp16(int32_t v) { return int16_t(std::clamp(v, -32768, 32767)); }
 } // namespace
 
 void reset() {
+    last_frame = -1;
     for (Voice &v : voices) v = Voice{};
     mixer = Mixer{};
 }
 
-void tick() {
+bool tick() {
     bool one = region1_is_current();
     Region read{mem::ptr(one ? REGION1 : REGION0)}, write{mem::ptr(one ? REGION0 : REGION1)};
+    // The timer may catch up several times before the guest has consumed one reply.
+    // Keep playing queued samples, but don't overwrite that reply or wake the guest twice.
+    int frame = read.u16(FRAME_COUNTER);
+    bool submitted = frame != last_frame;
+    last_frame = frame;
 
     std::array<std::array<Quad, SAMPLES_PER_FRAME>, 3> mixes{};
     for (int i = 0; i < SOURCES; i++) {
         Voice &v = voices[i];
-        v.parse(read, SOURCE_CONFIG + i * SOURCE_CONFIG_SIZE, ADPCM_COEFFS + i * 32);
+        if (submitted) v.parse(read, SOURCE_CONFIG + i * SOURCE_CONFIG_SIZE, ADPCM_COEFFS + i * 32);
         if (v.enabled) v.generate(i);
-        v.status(write, SOURCE_STATUS + i * SOURCE_STATUS_SIZE);
+        if (submitted) v.status(write, SOURCE_STATUS + i * SOURCE_STATUS_SIZE);
         for (int m = 0; m < 3; m++) v.mix_into(mixes[m], m);
     }
 
     // aux buses: with an aux bus enabled the game processes that mix on the CPU, reading it
     // from the write region and returning it through the read region one frame later
-    mixer.parse(read);
+    if (submitted) mixer.parse(read);
     for (int a = 0; a < 2; a++) {
         uint32_t base = INTERMEDIATE + a * 4 * SAMPLES_PER_FRAME * 4;
         if (mixer.aux_enabled[a]) {
+            if (!submitted) {
+                mixer.buffers[a + 1] = {}; // no fresh aux return from the game
+                continue;
+            }
             for (int s = 0; s < SAMPLES_PER_FRAME; s++)
                 for (int ch = 0; ch < 4; ch++) {
                     uint32_t off = base + (ch * SAMPLES_PER_FRAME + s) * 4;
@@ -508,10 +519,13 @@ void tick() {
             out[s * 2 + 1] = clamp16(out[s * 2 + 1] + r);
         }
     }
-    for (int s = 0; s < SAMPLES_PER_FRAME * 2; s++) write.put16(FINAL_SAMPLES + s * 2, uint16_t(out[s]));
-    write.put16(DSP_STATUS, 0);
-    write.put16(DSP_STATUS + 2, 0);
+    if (submitted) {
+        for (int s = 0; s < SAMPLES_PER_FRAME * 2; s++) write.put16(FINAL_SAMPLES + s * 2, uint16_t(out[s]));
+        write.put16(DSP_STATUS, 0);
+        write.put16(DSP_STATUS + 2, 0);
+    }
     frontend::play_audio(out, SAMPLES_PER_FRAME);
+    return submitted;
 }
 
 } // namespace audio

@@ -58,8 +58,7 @@ struct Dsp : Service {
                         worst = 0;
                     }
                 }
-                audio::tick();
-                signal(2, PIPE_AUDIO); // "pipe" interrupt on the audio pipe each frame
+                if (audio::tick()) signal(2, PIPE_AUDIO);
             }
         });
     }
