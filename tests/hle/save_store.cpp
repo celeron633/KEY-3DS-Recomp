@@ -108,6 +108,48 @@ int main(int argc, char **argv) try {
         store.commit();
         expect(root, 'e');
         expect(journal / "backup", 'd');
+        store.discard();
+    }
+    // An abrupt exit leaves uncommitted data behind. Even a full-sized
+    // workspace must not take precedence over a verified backup.
+    auto damaged = root / "save/savedata.dat";
+    put(damaged, "truncated");
+    fs::create_directories(journal / "work/save");
+    put(journal / "work/save/savedata.dat", std::string(0x32000, 'z'));
+    {
+        SaveStore store(root);
+        expect(root, 'd');
+        bool preserved = false;
+        for (const auto &e : fs::directory_iterator(journal)) {
+            auto bad = e.path() / "damaged/save/savedata.dat";
+            if (fs::is_regular_file(bad) && fs::file_size(bad) == 9)
+                preserved = fs::file_size(e.path() / "work/save/savedata.dat") == 0x32000;
+        }
+        check(preserved, "preserved damaged save and uncommitted data");
+        stage(store, 'f');
+        store.commit();
+        expect(root, 'f');
+        expect(journal / "backup", 'd');
+        store.discard();
+    }
+    put(root / "save_secure_value_7.bin", "mismatch");
+    {
+        SaveStore store(root);
+        expect(root, 'd');
+    }
+    fs::remove_all(root / "save");
+    {
+        SaveStore store(root);
+        expect(root, 'd');
+    }
+    put(damaged, "bad");
+    put(journal / "backup/save/savedata.dat", "also bad");
+    try {
+        SaveStore store(root);
+        check(false, "accepted damaged primary and backup");
+    } catch (const fs::filesystem_error &) {
+        check(fs::file_size(damaged) == 3 && fs::file_size(journal / "backup/save/savedata.dat") == 8,
+              "no valid copy: original files must survive");
     }
     fs::remove_all(root);
     std::puts("Save store tests passed");

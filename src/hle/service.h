@@ -85,4 +85,7 @@ void register_service(std::initializer_list<const char *> names, std::shared_ptr
 std::shared_ptr<Service> get_service(const std::string &name);
 void handle_request(std::unique_lock<std::mutex> &lk, Ctx *ctx, Service &service);
 
+// Called by the SDL thread, outside the kernel lock.
+[[noreturn]] void exit_after_save();
+
 } // namespace hle

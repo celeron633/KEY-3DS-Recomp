@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <condition_variable>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -93,11 +95,17 @@ std::optional<fs::path> host_path(const fs::path &root, const Path &p) {
 
 // ---- files ----
 
+// Protected by the kernel lock. BE4E closes the file, commits and closes the
+// archive in separate SVCs. A window close can arrive between any two of them.
+bool saving = false;
+std::condition_variable save_finished;
+
 struct OpenHost {
     std::fstream stream;
     fs::path path;
     std::shared_ptr<file_io::ArchiveWrites> writes;
     bool writable = false;
+    bool save = false;
     int open_links = 1;
 
     uint32_t flush() { return writable ? writes->flush(*stream.rdbuf()) : 0; }
@@ -155,6 +163,7 @@ struct File : Service {
                 req.reply(1, 0, ERR_UNSUPPORTED);
                 break;
             }
+            if (shared->save && shared->writable) saving = true;
             file_io::write(req, *shared->writes, shared->writable ? shared->stream.rdbuf() : nullptr,
                            reinterpret_cast<const char *>(mem::ptr(req.arg(5))));
             break;
@@ -175,6 +184,7 @@ struct File : Service {
             uint64_t n = uint64_t(req.arg(0)) | (uint64_t(req.arg(1)) << 32);
             uint32_t result = !shared || closed || !shared->writable ? file_io::read_only : shared->flush();
             if (!result) {
+                if (shared->save) saving = true;
                 std::error_code ec;
                 fs::resize_file(shared->path, n, ec);
                 if (ec) result = file_io::error(ec.default_error_condition().value());
@@ -335,6 +345,8 @@ struct FsUser : Service {
         for (auto &[id, a] : archives)
             if (a.id == SAVE_DATA) return;
         save_writes.reset();
+        saving = false;
+        save_finished.notify_all();
         saves().discard();
     }
     // SD-card extra data, by extdata id
@@ -434,6 +446,7 @@ struct FsUser : Service {
         f->shared->path = *p;
         f->shared->writes = a.writes;
         f->shared->writable = write;
+        f->shared->save = a.id == SAVE_DATA;
         if (write) f->shared->stream.rdbuf()->pubsetbuf(nullptr, 0);
         f->shared->stream.open(*p, std::ios::binary | std::ios::in | (write ? std::ios::out : std::ios::openmode{}));
         if (!f->shared->stream) return write ? a.writes->record(file_io::error()) : ERR_FILE_NOT_FOUND;
@@ -661,8 +674,10 @@ struct FsUser : Service {
             file.write(reinterpret_cast<const char *>(&value), sizeof value);
             file.close();
             uint32_t result = file ? 0 : file_io::error();
-            if (save_writes) save_writes->record(result);
-            else {
+            if (save_writes) {
+                saving = true;
+                save_writes->record(result);
+            } else {
                 if (!result) saves().commit();
                 saves().discard();
             }
@@ -698,5 +713,15 @@ struct FsUser : Service {
 } // namespace
 
 void register_fs() { register_service({"fs:USER"}, std::make_shared<FsUser>()); }
+
+[[noreturn]] void exit_after_save() {
+    // Taking the lock waits out any running commit. Between IPC calls let the
+    // guest reach CloseArchive, but don't commit an abandoned partial write.
+    std::unique_lock lk(kernel::k().lock);
+    if (!save_finished.wait_for(lk, std::chrono::seconds(2), [] { return !saving; }))
+        LOG("fs: exiting with uncommitted work; keeping the last committed save");
+    // With the lock still held no new file request can race process exit.
+    std::_Exit(0);
+}
 
 } // namespace hle

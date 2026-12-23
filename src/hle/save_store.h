@@ -23,6 +23,7 @@ private:
     std::filesystem::path root, journal, work;
     std::unique_ptr<std::FILE, decltype(&std::fclose)> lock{nullptr, &std::fclose};
     bool working = false;
+    void recover();
     void install();
 };
 

@@ -3,6 +3,7 @@
 #include "frontend.h"
 
 #include "kernel/kernel.h"
+#include "hle/service.h"
 #include "common/log.h"
 #include "settings.h"
 #include "osd.h"
@@ -945,7 +946,7 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
         while (SDL_PollEvent(&e)) {
             if (osd.event(e)) continue;
             switch (e.type) {
-            case SDL_EVENT_QUIT: std::_Exit(0);
+            case SDL_EVENT_QUIT: hle::exit_after_save();
             case SDL_EVENT_GAMEPAD_ADDED:
                 if (std::none_of(pads.begin(), pads.end(), [&](SDL_Gamepad *g) { return SDL_GetGamepadID(g) == e.gdevice.which; }))
                     if (SDL_Gamepad *g = SDL_OpenGamepad(e.gdevice.which)) pads.push_back(g);
