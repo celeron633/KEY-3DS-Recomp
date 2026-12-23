@@ -783,6 +783,7 @@ void run(GameStart start, const char *cli_dump) {
         SDL_SetWindowFullscreen(window, s.fullscreen);
         pica::set_widescreen(s.widescreen);
         pica::set_resolution_scale(s.resolution);
+        pica::gpu::set_sharpness(s.sharpness);
         pica::set_hud_scale(float(s.hud_size) / 100.0f);
         pica::set_camera_zoom(float(s.camera_zoom) / 100.0f);
         pica::set_frame_interpolation(s.frame_interpolation);

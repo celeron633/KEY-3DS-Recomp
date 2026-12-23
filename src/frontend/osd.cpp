@@ -39,7 +39,8 @@ constexpr Option basic[] = {
 };
 constexpr Option graphics[] = {
     {{"Fullscreen", "全屏"}, {"Fill the display. Shortcut: F11.", "切换全屏和窗口模式。快捷键 F11。"}, &Settings::fullscreen},
-    {{"Internal resolution", "内部分辨率"}, {"Scale 3D rendering. Higher values increase GPU load.", "提高 3D 画面的渲染分辨率。倍率越高，显卡负载越大。"}, nullptr, &Settings::resolution, 1, 4},
+    {{"Internal resolution", "内部分辨率"}, {"Scale rendering. Higher values increase GPU load.", "提高画面渲染分辨率。倍率越高，显卡负载越大。"}, nullptr, &Settings::resolution, 1, 4},
+    {{"Top screen sharpness", "上屏锐化"}, {"Enhance fine details on the GPU. Set to 0% to turn off.", "使用 GPU 增强上屏布纹和线条的细节。设为 0% 可关闭。"}, nullptr, &Settings::sharpness, 0, 100, 5},
     {{"Vertical sync", "垂直同步"}, {"Sync presentation to the display refresh.", "按显示器刷新节奏输出画面，减少撕裂。"}, &Settings::vsync},
     {{"Scaling filter", "缩放滤镜"}, {"Choose how both screens scale to fit the window.", "调整上下屏放大时的像素采样方式。"}, nullptr, &Settings::filter, 0, 2},
     {{"Widescreen", "宽屏"}, {"Expand the top screen to 16:9. Shortcut: F7.", "将上屏扩展为 16:9。快捷键 F7。"}, &Settings::widescreen},

@@ -73,11 +73,14 @@ int main(int argc, char **argv) {
         key(SDL_SCANCODE_E);
         key(SDL_SCANCODE_DOWN);
         key(SDL_SCANCODE_RIGHT);
-        check(s.resolution == 2 && s.volume == 100, "draft isolation");
+        key(SDL_SCANCODE_DOWN);
+        key(SDL_SCANCODE_RIGHT);
+        check(s.resolution == 2 && s.sharpness == 40 && s.volume == 100, "draft isolation");
         SDL_SetWindowSize(window, 960, 540);
         frame("graphics.png");
         key(SDL_SCANCODE_S);
-        check(menu.take_changes() && !menu.take_changes() && s.resolution == 3 && s.volume == 100, "apply and discard");
+        check(menu.take_changes() && !menu.take_changes() && s.resolution == 3 && s.sharpness == 45 && s.volume == 100,
+              "apply and discard");
         key(SDL_SCANCODE_E);
         key(SDL_SCANCODE_RETURN);
         frame("screens.png");
@@ -100,9 +103,13 @@ int main(int argc, char **argv) {
         key(SDL_SCANCODE_R);
         key(SDL_SCANCODE_ESCAPE);
         check(s.keys[C_A] == SDL_SCANCODE_K, "restore defaults");
-        std::ofstream("settings.ini") << "volume=-1\nresolution=99\nfilter=13\n";
+        std::ofstream("settings.ini") << "volume=-1\nresolution=99\nfilter=13\nsharpness=101\n";
         loaded.load();
-        check(loaded.volume == 0 && loaded.resolution == 4 && loaded.filter == 2, "out-of-range settings");
+        check(loaded.volume == 0 && loaded.resolution == 4 && loaded.filter == 2 && loaded.sharpness == 100,
+              "out-of-range settings");
+        std::ofstream("settings.ini") << "sharpness=0\n";
+        loaded.load();
+        check(loaded.sharpness == 0, "disable sharpening");
     }
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);

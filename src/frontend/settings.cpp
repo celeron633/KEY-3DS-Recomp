@@ -126,6 +126,7 @@ void Settings::load() {
         else if (k == "vsync") vsync = b;
         else if (k == "filter") filter = std::clamp(std::atoi(v.c_str()), 0, 2);
         else if (k == "resolution") resolution = std::clamp(std::atoi(v.c_str()), 1, 4);
+        else if (k == "sharpness") sharpness = std::clamp(std::atoi(v.c_str()), 0, 100);
         else if (k == "hud_size") hud_size = std::clamp(std::atoi(v.c_str()), 40, 100);
         else if (k == "camera_zoom") camera_zoom = std::clamp(std::atoi(v.c_str()), 60, 100);
         else if (k == "gpu_renderer") gpu_renderer = b;
@@ -169,6 +170,7 @@ bool Settings::save() const {
       << "vsync=" << vsync << "\n"
       << "filter=" << filter << "\n"
       << "resolution=" << resolution << "\n"
+      << "sharpness=" << sharpness << "\n"
       << "hud_size=" << hud_size << "\n"
       << "camera_zoom=" << camera_zoom << "\n"
       << "gpu_renderer=" << gpu_renderer << "\n"

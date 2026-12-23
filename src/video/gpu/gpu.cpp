@@ -73,11 +73,12 @@ struct FragUniforms {
 static_assert(sizeof(FragUniforms) == 1600, "must match the shader's uniform block");
 
 struct BlitUniforms {
-    float size[4];
+    float display[4]; // width, height, internal scale, sharpening strength
     int32_t mode[4];
 };
 
 SDL_GPUDevice *dev = nullptr;
+std::atomic<int> sharpness{0};
 std::atomic<int> readbacks{0}; // GPU -> guest memory copies, for KEY3DS_FPS
 bool ok = false;
 SDL_GPUShader *vs_pica, *fs_pica, *fs_pica_wdepth, *vs_full, *fs_blit; // fs_pica_wdepth: writes w-buffer depth
@@ -1237,6 +1238,7 @@ bool init(SDL_GPUDevice *device) {
 }
 
 bool active() { return ok; }
+void set_sharpness(int percent) { sharpness = std::clamp(percent, 0, 100); }
 int take_readback_count() { return readbacks.exchange(0); }
 void take_pass_counts(int *passes, int *flushes) { *passes = pass_count.exchange(0), *flushes = flush_count.exchange(0); }
 
@@ -2036,6 +2038,8 @@ bool display_transfer(uint32_t in, uint32_t out, uint32_t in_w, uint32_t in_h, b
     SDL_UnlockMutex(lcd_lock);
 
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(dev);
+    const float strength = top ? float(sharpness.load()) * 0.01f : 0.0f;
+    const BlitUniforms u{{float(w), float(h), float(src->scale), strength}, {int32_t(flags & 1), int32_t(hs), int32_t(vs), 0}};
     auto blit = [&](SDL_GPUTexture *from, SDL_GPUTexture *target) {
         SDL_GPUColorTargetInfo ct{};
         ct.texture = target;
@@ -2044,7 +2048,6 @@ bool display_transfer(uint32_t in, uint32_t out, uint32_t in_w, uint32_t in_h, b
         SDL_BindGPUGraphicsPipeline(pass, blit_pipeline);
         SDL_GPUTextureSamplerBinding b{from, linear_clamp};
         SDL_BindGPUFragmentSamplers(pass, 0, &b, 1);
-        BlitUniforms u{{float(w), float(h), float(src->tw), float(src->th)}, {int32_t(flags & 1), int32_t(hs), int32_t(vs), 0}};
         SDL_PushGPUFragmentUniformData(cmd, 0, &u, sizeof u);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
         SDL_EndGPURenderPass(pass);
