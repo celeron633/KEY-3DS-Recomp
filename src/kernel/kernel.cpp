@@ -10,6 +10,10 @@
 #include <cstdlib>
 #include <random>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 namespace kernel {
 
 namespace {
@@ -45,7 +49,42 @@ void rotate_to_back(Thread *t) {
     if (it != ts.end()) std::rotate(it, it + 1, ts.end());
 }
 
+#ifdef _WIN32
+// Only published under k().lock while the timer thread is in a native wait.
+HANDLE timer_interrupt = nullptr;
+#endif
+
+void enqueue_timer(uint64_t due, std::function<void()> fn) {
+    auto &timers = k().timers;
+    bool earlier = timers.empty() || due < timers.begin()->first;
+    timers.emplace(due, std::move(fn));
+    if (!earlier) return;
+#ifdef _WIN32
+    if (timer_interrupt) {
+        SetEvent(timer_interrupt);
+        return;
+    }
+#endif
+    k().timer_cv.notify_one();
+}
+
 void timer_loop() {
+#ifdef _WIN32
+    // A condition variable timeout can be rounded to a full Windows scheduler tick.
+    // Keep the monotonic guest deadlines and interrupt the wait for earlier insertions.
+    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                         TIMER_MODIFY_STATE | SYNCHRONIZE);
+    HANDLE interrupt = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HANDLE handles[] = {interrupt, timer};
+    // These handles live for the lifetime of the detached timer thread.
+    auto fallback = [&] {
+        if (timer) CloseHandle(timer);
+        if (interrupt) CloseHandle(interrupt);
+        timer = interrupt = nullptr;
+        LOG("kernel: high-resolution timer unavailable, using timed waits");
+    };
+    if (!timer || !interrupt) fallback();
+#endif
     std::unique_lock lk(k().lock);
     for (;;) {
         auto &timers = k().timers;
@@ -56,6 +95,22 @@ void timer_loop() {
         uint64_t now = ticks(), due = timers.begin()->first;
         if (due > now) {
             auto wait = std::chrono::nanoseconds(std::min<uint64_t>(ticks_to_ns(due - now), 1000000000ull));
+#ifdef _WIN32
+            if (timer) {
+                LARGE_INTEGER delay;
+                delay.QuadPart = -std::max<int64_t>(1, (wait.count() + 99) / 100); // relative, 100 ns units
+                if (SetWaitableTimer(timer, &delay, 0, nullptr, nullptr, FALSE)) {
+                    timer_interrupt = interrupt;
+                    lk.unlock();
+                    DWORD result = WaitForMultipleObjects(2, handles, FALSE, INFINITE);
+                    lk.lock();
+                    timer_interrupt = nullptr;
+                    if (result != WAIT_FAILED) continue;
+                }
+                fallback();
+                continue; // recheck the queue after dropping the lock
+            }
+#endif
             k().timer_cv.wait_for(lk, wait);
             continue;
         }
@@ -217,8 +272,7 @@ void yield(std::unique_lock<std::mutex> &lk) {
 
 void schedule_timer(uint64_t ns, std::function<void()> fn) {
     uint64_t due = ticks() + ns_to_ticks(ns);
-    k().timers.emplace(due, std::move(fn));
-    k().timer_cv.notify_one();
+    enqueue_timer(due, std::move(fn));
 }
 
 void schedule_periodic(uint64_t ns, std::function<void()> fn) {
@@ -236,8 +290,7 @@ void schedule_periodic(uint64_t ns, std::function<void()> fn) {
         if (now > p->due + 8 * p->period) p->due = now + p->period;
         k().timers.emplace(p->due, *tick);
     };
-    k().timers.emplace(p->due, *tick);
-    k().timer_cv.notify_one();
+    enqueue_timer(p->due, *tick);
 }
 
 void arm_wait_timeout(Thread *t, int64_t ns) {
