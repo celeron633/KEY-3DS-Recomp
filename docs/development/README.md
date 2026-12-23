@@ -84,7 +84,7 @@ Windows 堆和线程栈的别名映射在 [platform/windows/alias.inc](../../src
 | --- | --- |
 | [frontend/sdl.cpp](../../src/frontend/sdl.cpp) | 创建窗口和游戏线程，处理键鼠、手柄、回放输入、双屏布局、截图及音频播放。 |
 | [frontend/osd.cpp](../../src/frontend/osd.cpp) | 用 Dear ImGui 渲染游戏内菜单，处理导航、按键绑定、保存和放弃更改。 |
-| [frontend/settings.cpp](../../src/frontend/settings.cpp) | 读写 `settings.ini`，管理显示、声音、语言、按键和手柄绑定的默认值。 |
+| [frontend/settings.cpp](../../src/frontend/settings.cpp) | 读写分组的 `settings.json`，管理显示、声音、语言、按键和手柄绑定的默认值。 |
 | [platform/platform.cpp](../../src/platform/platform.cpp) | 定位配置和存档目录，管理多实例编号及持久化的模拟主机 ID。 |
 | [platform/windows/font.cpp](../../src/platform/windows/font.cpp) | 通过 Windows GDI 将 Segoe UI 字符栅格化，输出字形透明度和字符前进宽度。 |
 | [platform/windows/sha256.cpp](../../src/platform/windows/sha256.cpp) | 调用 Windows BCrypt 计算 SHA-256，供游戏版本校验使用。 |

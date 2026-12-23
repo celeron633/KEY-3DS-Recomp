@@ -21,7 +21,7 @@ local/dumped/Kirby's Extra Epic Yarn.3ds
 
 ### 2. Install the build tools
 
-Install the MSVC x64 tools and Windows SDK from Visual Studio, plus CMake 3.24+, Ninja, Python 3, and the Rust MSVC toolchain with Cargo. The scripts set up SDL3 and Dear ImGui automatically. The first build needs internet access to fetch dependencies.
+Install the MSVC x64 tools and Windows SDK from Visual Studio, plus CMake 3.24+, Ninja, Python 3, and the Rust MSVC toolchain with Cargo. The scripts set up SDL3, Dear ImGui and nlohmann/json automatically. The first build needs internet access to fetch dependencies.
 
 ### 3. Build and launch
 
@@ -54,7 +54,7 @@ Run [scripts/windows/package.cmd](scripts/windows/package.cmd) to create `build/
 
 Press Esc to open the menu. Use Q / E to switch tabs, arrows to select and adjust, and Enter to confirm. S saves, D discards pending changes, and Esc saves and closes. Gameplay continues in the background.
 
-Launching the EXE directly creates `local/run/play/settings.ini` on first use. Internal resolution defaults to 2×. Set `rom=` to an absolute path or a path relative to the EXE. [Play.cmd](Play.cmd) is an optional shortcut. Playing requires no PowerShell scripts.
+Launching the EXE directly creates `local/run/play/settings.json` on first use. Set `game.rom` to an absolute path or a path relative to the EXE. Internal resolution (`graphics.resolution`) defaults to 2×. [Play.cmd](Play.cmd) is an optional shortcut. Playing requires no PowerShell scripts.
 
 Saves are stored in `local/run/play/state/games/00040000001d1e00/save/`. Automated replays use separate save directories.
 

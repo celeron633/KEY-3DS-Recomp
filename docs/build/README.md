@@ -4,7 +4,7 @@
 
 ## 首次构建
 
-需要 Visual Studio 的 MSVC x64 和 Windows SDK、CMake 3.24+、Ninja、Python 3、Rust MSVC 与 Cargo。脚本会准备 SDL3 3.4.16 和 Dear ImGui 1.92.5，首次下载依赖需要联网。
+需要 Visual Studio 的 MSVC x64 和 Windows SDK、CMake 3.24+、Ninja、Python 3、Rust MSVC 与 Cargo。脚本会准备 SDL3 3.4.16、Dear ImGui 1.92.5 和 nlohmann/json 3.12.0，首次下载依赖需要联网。
 
 ```powershell
 .\scripts\windows\generate.cmd
@@ -24,7 +24,7 @@
 
 脚本会在缺少 `lookup.c` 时生成游戏代码，增量构建模块和宿主，执行解释器测试。随后[打包程序](../../scripts/package.py)将程序、游戏模块、SDL3、VC++ x64 运行库、卡带镜像、说明和许可放入 `build/package/KEY-3DS-win64.zip`。校验 ZIP 内容后才替换旧包。包内包含个人卡带镜像和生成的游戏代码，请仅供自己使用。
 
-完整解压到可写目录，双击 `KEY-3DS/KEY-3DS.exe`。目标电脑需要 Windows x64 和支持 Vulkan 的显卡驱动。存档位于包内 `data/state/`，回退日志位于 `data/arm-misses.tsv`。脚本不会打包原有存档和设置，更新前请备份解压目录中的 `data/`。便携版默认读取 EXE 同目录的 `game.cci` 和 `data/settings.ini`。
+完整解压到可写目录，双击 `KEY-3DS/KEY-3DS.exe`。目标电脑需要 Windows x64 和支持 Vulkan 的显卡驱动。存档位于包内 `data/state/`，回退日志位于 `data/arm-misses.tsv`。脚本不会打包原有存档和设置，更新前请备份解压目录中的 `data/`。便携版默认读取 EXE 同目录的 `game.cci` 或 `game.3ds`，配置位于 `data/settings.json`。
 
 ## 试玩
 
@@ -32,11 +32,32 @@
 
 Esc 打开设置。用鼠标或 Q / E 切换基本、图形、双屏、按键四页。方向键选择和调整，Enter 确认，S 保存，D 放弃未保存的更改，Esc 保存并关闭。绑定时 Esc 取消，Del 清除选中的绑定，R 恢复默认按键。菜单打开时游戏继续运行，菜单输入不会传给游戏。
 
-首次直接运行会在 `local/run/play/settings.ini` 写入配置。修改文件前先关闭游戏。`rom=` 使用 UTF-8 路径，可写绝对路径或相对 EXE 的路径。`show_fps=1` 开启上屏帧率显示。仍可通过 `KEY-3DS.exe --play <镜像路径>` 指定镜像，保留命令行的用户目录和环境变量覆盖行为。
-
-在“图形”页调整内部分辨率（`resolution=2`，可选 1 至 4 倍）。提高倍率不会增加原始贴图的细节。使用 GPU 渲染时，可通过“上屏锐化”增强布纹和线条的对比度（`sharpness=40`，范围 0 至 100，设为 0 关闭）。下屏和设置菜单不受影响。
-
 存档位于 `local/run/play/state/games/00040000001d1e00/save/`。[自动回放](../testing/README.md)使用独立目录。
+
+## 配置文件
+
+本机构建直接启动时读取 `local/run/play/settings.json`。如果文件不存在，程序会使用默认值创建 JSON。修改配置前请关闭游戏，保存时使用 UTF-8。
+
+配置分为 `game`（游戏）、`interface`（界面）、`graphics`（图形）、`screens`（双屏与场景布局）、`audio`（声音）、`network`（联机）、`keyboard`（键盘）和 `gamepad`（手柄）。以下片段展示常用选项。
+
+```json
+{
+    "game": {
+        "rom": "../../local/dumped/Kirby's Extra Epic Yarn.3ds"
+    },
+    "interface": {
+        "show_fps": true
+    },
+    "graphics": {
+        "resolution": 2,
+        "sharpness": 40
+    }
+}
+```
+
+`game.rom` 支持绝对路径或相对 EXE 的路径。Windows 路径可用正斜杠，如 `D:/Games/BE4E.3ds`。也可通过 `KEY-3DS.exe --play <镜像路径>` 指定镜像，沿用命令行的用户目录和环境变量覆盖行为。
+
+内部分辨率可选 1 至 4 倍。提高倍率不会增加原始贴图的细节。GPU 渲染时，可通过“上屏锐化”增强布纹和线条的对比度，范围为 0 至 100，设为 0 关闭。下屏和设置菜单不受影响。
 
 ## 目录分工
 

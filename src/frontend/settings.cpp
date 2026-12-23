@@ -4,12 +4,12 @@
 #include "platform/platform.h"
 
 #include <SDL3/SDL.h>
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <cstdio>
-#include <cstdlib>
 #include <fstream>
 #include <map>
+#include <type_traits>
 
 namespace frontend {
 
@@ -80,7 +80,9 @@ std::string pad_name(int code) {
 
 namespace {
 
-std::filesystem::path file() { return platform::data_dir() / "settings.ini"; }
+using Json = nlohmann::ordered_json;
+
+std::filesystem::path file() { return platform::data_dir() / "settings.json"; }
 
 std::string pad_id(int code) {
     if (code == PAD_NONE) return "";
@@ -98,101 +100,111 @@ int pad_from_id(const std::string &s) {
     return b == SDL_GAMEPAD_BUTTON_INVALID ? PAD_NONE : int(b);
 }
 
+// Keep the reader and writer in sync, including the display order for manual edits.
+template<class S, class Visit>
+void fields(S &s, Visit field) {
+    field("game", "rom", s.rom);
+    field("game", "language", s.language, 1, 5);
+    field("interface", "osd_chinese", s.osd_chinese);
+    field("interface", "show_fps", s.show_fps);
+
+    field("graphics", "resolution", s.resolution, 1, 4);
+    field("graphics", "sharpness", s.sharpness, 0, 100);
+    field("graphics", "filter", s.filter, 0, 2);
+    field("graphics", "fullscreen", s.fullscreen);
+    field("graphics", "vsync", s.vsync);
+    field("graphics", "widescreen", s.widescreen);
+    field("graphics", "hud_size", s.hud_size, 40, 100);
+    field("graphics", "camera_zoom", s.camera_zoom, 60, 100);
+    field("graphics", "gpu_renderer", s.gpu_renderer);
+    field("graphics", "prefer_integrated_gpu", s.prefer_integrated_gpu);
+    field("graphics", "frame_interpolation", s.frame_interpolation);
+    field("graphics", "ai_upscale", s.ai_upscale);
+    field("graphics", "ai_upscale_factor", s.ai_upscale_factor, 2, 4);
+
+    field("screens", "single_screen", s.single_screen);
+    field("screens", "swap_screens", s.swap_screens);
+    field("screens", "picture_in_picture", s.picture_in_picture);
+    field("screens", "smart_layout", s.smart_layout);
+    field("screens", "minimap_corner", s.minimap_corner, 0, 3);
+
+    field("audio", "volume", s.volume, 0, 100);
+    field("audio", "audio_device", s.audio_device);
+    field("audio", "mute_in_background", s.mute_in_background);
+    field("audio", "mono", s.mono);
+    field("audio", "audio_latency", s.audio_latency, 0, 2);
+
+    field("network", "relay", s.relay);
+    field("network", "player_name", s.player_name);
+    field("network", "room", s.room);
+    field("network", "room_password", s.room_password);
+}
+
+const Json &member(const Json &object, const char *key) {
+    static const Json missing;
+    auto it = object.find(key);
+    return it == object.end() ? missing : *it;
+}
+
 } // namespace
 
-void Settings::load() {
-    std::ifstream f(file());
-    if (!f) {
-        if (!std::filesystem::exists(file())) save();
-        return;
+bool Settings::load() {
+    std::error_code ec;
+    if (!std::filesystem::exists(file(), ec)) return !ec && save();
+    std::ifstream in(file());
+    if (!in) return false;
+    const Json root = Json::parse(in, nullptr, false);
+    if (!root.is_object() || in.bad()) return false;
+
+    fields(*this, [&]<class T>(const char *group, const char *key, T &value, int low = 0, int high = 0) {
+        const auto &item = member(member(root, group), key);
+        if constexpr (std::is_same_v<T, int>) {
+            if (item.is_number_integer())
+                value = int(std::clamp(item.get<double>(), double(low), double(high)));
+        } else if constexpr (std::is_same_v<T, bool>) {
+            if (item.is_boolean()) value = item.get<bool>();
+        } else {
+            if (item.is_string()) value = item.get<std::string>();
+        }
+    });
+    ai_upscale_factor = ai_upscale_factor >= 4 ? 4 : 2;
+    const auto &saved = member(member(root, "screens"), "layouts");
+    if (saved.is_object()) {
+        layouts.clear();
+        for (const auto &[key, layout] : saved.items())
+            if (layout.is_string()) layouts[key] = layout.get<std::string>();
     }
-    std::string line;
-    while (std::getline(f, line)) {
-        auto eq = line.find('=');
-        if (eq == std::string::npos) continue;
-        std::string k = line.substr(0, eq), v = line.substr(eq + 1);
-        bool b = v == "1";
-        if (k == "rom") rom = v;
-        else if (k == "show_fps") show_fps = b;
-        else if (k == "osd_chinese") osd_chinese = b;
-        else if (k.rfind("layout.", 0) == 0) layouts[k.substr(7)] = v;
-        else if (k == "single_screen") single_screen = b;
-        else if (k == "swap_screens") swap_screens = b;
-        else if (k == "picture_in_picture") picture_in_picture = b;
-        else if (k == "smart_layout") smart_layout = b;
-        else if (k == "minimap_corner") minimap_corner = std::clamp(std::atoi(v.c_str()), 0, 3);
-        else if (k == "widescreen") widescreen = b;
-        else if (k == "fullscreen") fullscreen = b;
-        else if (k == "vsync") vsync = b;
-        else if (k == "filter") filter = std::clamp(std::atoi(v.c_str()), 0, 2);
-        else if (k == "resolution") resolution = std::clamp(std::atoi(v.c_str()), 1, 4);
-        else if (k == "sharpness") sharpness = std::clamp(std::atoi(v.c_str()), 0, 100);
-        else if (k == "hud_size") hud_size = std::clamp(std::atoi(v.c_str()), 40, 100);
-        else if (k == "camera_zoom") camera_zoom = std::clamp(std::atoi(v.c_str()), 60, 100);
-        else if (k == "gpu_renderer") gpu_renderer = b;
-        else if (k == "frame_interpolation") frame_interpolation = b;
-        else if (k == "ai_upscale") ai_upscale = b;
-        else if (k == "ai_upscale_factor") ai_upscale_factor = std::atoi(v.c_str()) >= 4 ? 4 : 2;
-        else if (k == "prefer_integrated_gpu") prefer_integrated_gpu = b;
-        else if (k == "volume") volume = std::clamp(std::atoi(v.c_str()), 0, 100);
-        else if (k == "audio_device") audio_device = v;
-        else if (k == "mute_in_background") mute_in_background = b;
-        else if (k == "mono") mono = b;
-        else if (k == "relay") relay = v;
-        else if (k == "player_name") player_name = v;
-        else if (k == "room") room = v;
-        else if (k == "room_password") room_password = v;
-        else if (k == "language") language = std::clamp(std::atoi(v.c_str()), 1, 5);
-        else if (k == "audio_latency") audio_latency = std::clamp(std::atoi(v.c_str()), 0, 2);
-        else
-            for (int i = 0; i < CONTROL_COUNT; i++) {
-                if (k == std::string("key_") + CONTROLS[i].id) keys[i] = SDL_GetScancodeFromName(v.c_str());
-                if (k == std::string("pad_") + CONTROLS[i].id) pad[i] = pad_from_id(v);
-            }
+    for (int i = 0; i < CONTROL_COUNT; i++) {
+        const auto &key = member(member(root, "keyboard"), CONTROLS[i].id);
+        const auto &button = member(member(root, "gamepad"), CONTROLS[i].id);
+        if (key.is_string()) keys[i] = SDL_GetScancodeFromName(key.get_ref<const std::string &>().c_str());
+        if (button.is_string()) pad[i] = pad_from_id(button.get_ref<const std::string &>());
     }
+    return true;
 }
 
 bool Settings::save() const {
+    Json root = Json::object();
+    fields(*this, [&](const char *group, const char *key, const auto &value, int = 0, int = 0) {
+        root[group][key] = value;
+    });
+    root["screens"]["layouts"] = layouts;
+    for (int i = 0; i < CONTROL_COUNT; i++) {
+        const char *id = CONTROLS[i].id;
+        root["keyboard"][id] = keys[i] ? SDL_GetScancodeName(SDL_Scancode(keys[i])) : "";
+        root["gamepad"][id] = pad_id(pad[i]);
+    }
+    std::string text;
+    try {
+        text = root.dump(4);
+    } catch (const Json::exception &) {
+        return false;
+    }
     auto temp = file();
     temp += "." + std::to_string(SDL_GetCurrentThreadID()) + ".tmp";
     std::ofstream f(temp);
     if (!f) return false;
-    f << "rom=" << rom << "\n"
-      << "show_fps=" << show_fps << "\n"
-      << "osd_chinese=" << osd_chinese << "\n"
-      << "single_screen=" << single_screen << "\n"
-      << "swap_screens=" << swap_screens << "\n"
-      << "picture_in_picture=" << picture_in_picture << "\n"
-      << "smart_layout=" << smart_layout << "\n"
-      << "minimap_corner=" << minimap_corner << "\n"
-      << "widescreen=" << widescreen << "\n"
-      << "fullscreen=" << fullscreen << "\n"
-      << "vsync=" << vsync << "\n"
-      << "filter=" << filter << "\n"
-      << "resolution=" << resolution << "\n"
-      << "sharpness=" << sharpness << "\n"
-      << "hud_size=" << hud_size << "\n"
-      << "camera_zoom=" << camera_zoom << "\n"
-      << "gpu_renderer=" << gpu_renderer << "\n"
-      << "frame_interpolation=" << frame_interpolation << "\n"
-      << "ai_upscale=" << ai_upscale << "\n"
-      << "ai_upscale_factor=" << ai_upscale_factor << "\n"
-      << "prefer_integrated_gpu=" << prefer_integrated_gpu << "\n"
-      << "volume=" << volume << "\n"
-      << "audio_device=" << audio_device << "\n"
-      << "mute_in_background=" << mute_in_background << "\n"
-      << "mono=" << mono << "\n"
-      << "audio_latency=" << audio_latency << "\n"
-      << "language=" << language << "\n"
-      << "relay=" << relay << "\n"
-      << "player_name=" << player_name << "\n"
-      << "room=" << room << "\n"
-      << "room_password=" << room_password << "\n";
-    for (auto &[key, layout] : layouts) f << "layout." << key << "=" << layout << "\n";
-    for (int i = 0; i < CONTROL_COUNT; i++) {
-        f << "key_" << CONTROLS[i].id << "=" << (keys[i] ? SDL_GetScancodeName(SDL_Scancode(keys[i])) : "") << "\n";
-        f << "pad_" << CONTROLS[i].id << "=" << pad_id(pad[i]) << "\n";
-    }
+    f << text << '\n';
     f.close();
     std::error_code ec;
     if (f) std::filesystem::rename(temp, file(), ec);

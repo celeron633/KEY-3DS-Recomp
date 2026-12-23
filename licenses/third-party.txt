@@ -53,3 +53,6 @@ SOFTWARE.
 
 Dear ImGui 1.92.5 (https://github.com/ocornut/imgui)
 Settings overlay and SDL3 backends. See IMGUI-LICENSE.txt in the distribution.
+
+JSON for Modern C++ 3.12.0 (https://github.com/nlohmann/json)
+Settings file parsing and serialization. See JSON-LICENSE.txt in the distribution.

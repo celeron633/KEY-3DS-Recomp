@@ -17,10 +17,10 @@
 .\scripts\windows\generate.cmd      # 提取游戏程序并生成 C 代码
 .\scripts\windows\build-module.cmd  # 编译游戏模块 be4e.dll
 .\scripts\windows\build.cmd         # 编译 SDL3 宿主
-.\build\bin\KEY-3DS.exe             # 读取 settings.ini 并启动游戏
+.\build\bin\KEY-3DS.exe             # 读取 settings.json 并启动游戏
 ```
 
-只修改宿主时，重新运行 `build.cmd` 即可。新增宿主源文件后，更新 `src/CMakeLists.txt`。本机构建首次直接启动时会创建 `local/run/play/settings.ini`。
+只修改宿主时，重新运行 `build.cmd` 即可。新增宿主源文件后，更新 `src/CMakeLists.txt`。本机构建首次直接启动时会创建 `local/run/play/settings.json`。
 
 ## 代码风格与命名
 

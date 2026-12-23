@@ -21,7 +21,7 @@ local/dumped/Kirby's Extra Epic Yarn.3ds
 
 ### 2. 安装构建工具
 
-安装 Visual Studio 的 MSVC x64 工具和 Windows SDK，以及 CMake 3.24+、Ninja、Python 3、Rust MSVC 和 Cargo。脚本会自动准备 SDL3 和 Dear ImGui，首次下载依赖需要联网。
+安装 Visual Studio 的 MSVC x64 工具和 Windows SDK，以及 CMake 3.24+、Ninja、Python 3、Rust MSVC 和 Cargo。脚本会自动准备 SDL3、Dear ImGui 和 nlohmann/json，首次下载依赖需要联网。
 
 ### 3. 构建与启动
 
@@ -54,7 +54,7 @@ local/dumped/Kirby's Extra Epic Yarn.3ds
 
 按 Esc 打开菜单，Q / E 翻页，方向键选择和调整，Enter 确认。S 保存，D 放弃未保存的修改，Esc 保存并关闭。菜单打开时游戏继续运行。可在「基本」页开启帧率显示。
 
-首次直接启动会创建 `local/run/play/settings.ini`。默认内部分辨率为 2×。`rom=` 支持绝对路径或相对 EXE 的路径。启动无需 PowerShell，根目录的 [Play.cmd](Play.cmd) 仅转发给 EXE。
+首次直接启动会创建 `local/run/play/settings.json`。配置[按功能分组](docs/build/README.md#配置文件)，`game.rom` 支持绝对路径或相对 EXE 的路径，`graphics.resolution` 默认为 2×。启动无需 PowerShell，根目录的 [Play.cmd](Play.cmd) 仅转发给 EXE。
 
 试玩存档位于 `local/run/play/state/games/00040000001d1e00/save/`。自动回放使用独立的存档目录。
 

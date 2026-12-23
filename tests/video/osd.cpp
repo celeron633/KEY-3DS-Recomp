@@ -62,7 +62,9 @@ int main(int argc, char **argv) {
             }
         };
         Settings &s = settings();
-        s.rom = "dump path/game.cci";
+        s.rom = "D:\\游戏目录\\game.3ds";
+        s.layouts["be4e.map"] = "top";
+        s.player_name = "a=\"b\"\n测试";
         check(s.save(), "initial settings");
         key(SDL_SCANCODE_ESCAPE);
         check(menu.visible(), "open");
@@ -93,9 +95,8 @@ int main(int argc, char **argv) {
         key(SDL_SCANCODE_ESCAPE);
         check(!menu.visible() && menu.take_changes(), "save on close");
         Settings loaded;
-        loaded.load();
-        check(loaded == s && loaded.single_screen && loaded.keys[C_A] == SDL_SCANCODE_J &&
-              loaded.keys[C_B] == SDL_SCANCODE_K, "INI round-trip and key exchange");
+        check(loaded.load() && loaded == s && loaded.single_screen && loaded.keys[C_A] == SDL_SCANCODE_J &&
+              loaded.keys[C_B] == SDL_SCANCODE_K, "JSON round-trip and key exchange");
         SDL_Event ev{};
         ev.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
         ev.gbutton.button = SDL_GAMEPAD_BUTTON_GUIDE;
@@ -103,13 +104,22 @@ int main(int argc, char **argv) {
         key(SDL_SCANCODE_R);
         key(SDL_SCANCODE_ESCAPE);
         check(s.keys[C_A] == SDL_SCANCODE_K, "restore defaults");
-        std::ofstream("settings.ini") << "volume=-1\nresolution=99\nfilter=13\nsharpness=101\n";
-        loaded.load();
-        check(loaded.volume == 0 && loaded.resolution == 4 && loaded.filter == 2 && loaded.sharpness == 100,
+        std::ofstream("settings.json") << R"({"audio":{"volume":-1},"graphics":{"resolution":99,"filter":13,"sharpness":101}})";
+        check(loaded.load() && loaded.volume == 0 && loaded.resolution == 4 && loaded.filter == 2 && loaded.sharpness == 100,
               "out-of-range settings");
-        std::ofstream("settings.ini") << "sharpness=0\n";
-        loaded.load();
-        check(loaded.sharpness == 0, "disable sharpening");
+        std::ofstream("settings.json") << R"({"graphics":{"sharpness":0,"resolution":"bad"},"audio":false})";
+        check(loaded.load() && loaded.sharpness == 0 && loaded.resolution == 4 && loaded.volume == 0,
+              "ignore wrong types and disable sharpening");
+        std::filesystem::remove("settings.json");
+        Settings defaults;
+        defaults.rom = "game.3ds";
+        check(defaults.load() && std::filesystem::exists("settings.json"), "create default JSON on first run");
+        Settings reloaded;
+        check(reloaded.load() && reloaded == defaults, "load first-run settings");
+        std::ofstream("settings.json") << "{";
+        check(!reloaded.load() && reloaded == defaults && std::filesystem::file_size("settings.json") == 1,
+              "preserve malformed JSON");
+        check(defaults.save(), "restore test settings");
     }
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);

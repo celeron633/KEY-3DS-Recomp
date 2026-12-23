@@ -27,6 +27,7 @@ endif()
 if(KEY_BUILD_HOST)
     include(cmake/SDL.cmake)
     include(cmake/ImGui.cmake)
+    include(cmake/Json.cmake)
     add_subdirectory(src)
 endif()
 

@@ -408,7 +408,7 @@ void Osd::draw() {
     const char *message = dirty ? tr("Close to save and apply changes.", "关闭菜单将保存并应用更改。")
                                 : tr("The game keeps running while this menu is open.", "菜单打开时游戏仍在运行。");
     if (status == Status::Saved && !dirty) message = tr("Settings saved.", "设置已保存。");
-    if (status == Status::Error) message = tr("Save failed. Check settings.ini permissions.", "保存失败，请检查配置文件的写入权限。");
+    if (status == Status::Error) message = tr("Save failed. Check settings.json permissions.", "保存失败，请检查 settings.json 的写入权限。");
     if (status == Status::NoFont) message = "Install Microsoft YaHei or SimSun for Chinese.";
     text({pad, foot}, {size.x - 2 * pad, line}, message, 16 * unit, status == Status::Error ? IM_COL32(255,165,138,255) : dirty ? accent : muted);
     const float y = foot + 37 * unit;

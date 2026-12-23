@@ -6,7 +6,8 @@ KEY-3DS  /  Windows x64
 Esc 打开设置。方向键移动，WASD 控制摇杆。K / J / I / U 对应 A / B / X / Y。
 Q / E 对应 L / R，Enter 开始，Backspace 选择，鼠标点击下屏，F11 全屏。
 
-配置位于 data\settings.ini，存档位于 data\state\games\00040000001d1e00\save\。
+配置位于 data\settings.json，存档位于 data\state\games\00040000001d1e00\save\。
+可在 game 组的 rom 中指定 .cci 或 .3ds 镜像路径。
 更新前请备份 data 文件夹。若遇到遗漏入口，程序会创建 data\arm-misses.tsv。
 
 Extract to a writable folder and double-click KEY-3DS.exe. Press Esc for settings.

@@ -690,6 +690,12 @@ void run(GameStart start, const char *cli_dump) {
         start(cli_dump);
         std::_Exit(0);
     }
+    auto load_settings = [&] {
+        if (s.load()) return;
+        if (!std::getenv("KEY3DS_HIDDEN")) fatal_hook = show_fatal;
+        fatal("Cannot load settings. Check JSON syntax and permissions for %s.",
+              (platform::data_dir() / "settings.json").u8string().c_str());
+    };
     if (!cli_dump) {
         // Resolve both layouts from the executable, independent of the shell's working directory.
         const char *base = SDL_GetBasePath();
@@ -705,17 +711,17 @@ void run(GameStart start, const char *cli_dump) {
         const auto &default_rom = !std::filesystem::is_regular_file(bin / cci) &&
                                   std::filesystem::is_regular_file(bin / three_ds) ? three_ds : cci;
         s.rom = default_rom;
-        s.load();
+        load_settings();
         if (s.rom.empty()) s.rom = default_rom;
         game_path = (bin / std::filesystem::u8path(s.rom)).lexically_normal();
         std::error_code ec;
         if (!std::filesystem::is_regular_file(game_path, ec)) {
             if (!std::getenv("KEY3DS_HIDDEN")) fatal_hook = show_fatal;
-            fatal("Missing BE4E cartridge: %s\nSet rom= in %s.", game_path.u8string().c_str(),
-                  (platform::data_dir() / "settings.ini").u8string().c_str());
+            fatal("Missing BE4E cartridge: %s\nSet game.rom in %s.", game_path.u8string().c_str(),
+                  (platform::data_dir() / "settings.json").u8string().c_str());
         }
     } else {
-        s.load();
+        load_settings();
         std::error_code ec;
         game_path = std::filesystem::absolute(cli_dump, ec);
         if (ec) game_path = cli_dump;

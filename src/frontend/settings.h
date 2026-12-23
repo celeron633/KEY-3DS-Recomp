@@ -64,7 +64,7 @@ struct Settings {
 
     Settings() { reset_controls(); }
     void reset_controls();
-    void load();
+    bool load();
     bool save() const;
     bool operator==(const Settings &) const = default;
 };
