@@ -30,12 +30,17 @@ void request_draw_log(const std::string &path);
 void request_draw_burst(const std::string &dir, int frames);
 // adds a line to the draw log being recorded (the renderer's own decisions)
 void draw_log_note(const char *line);
-// a screen's frame is finished (its display transfer): `height` 400 top, 320 bottom
-void scene_frame_done(uint32_t height);
+// The two screens can share a source surface. Only the rotated output identifies the LCD.
+enum class LcdTarget { None, Top, Bottom };
+constexpr LcdTarget lcd_target(uint32_t width, uint32_t height, uint32_t flags) {
+    if ((flags & (2 | 8 | 0x20)) || width != 240) return LcdTarget::None;
+    return height == 400 ? LcdTarget::Top : height == 320 ? LcdTarget::Bottom : LcdTarget::None;
+}
+void scene_frame_done(LcdTarget target);
 
 // GX commands from gsp::Gpu (addresses are guest virtual)
 void run_command_list(uint32_t addr, uint32_t size);
-void display_transfer(uint32_t in, uint32_t out, uint32_t in_dims, uint32_t out_dims, uint32_t flags);
+LcdTarget display_transfer(uint32_t in, uint32_t out, uint32_t in_dims, uint32_t out_dims, uint32_t flags);
 void texture_copy(uint32_t in, uint32_t out, uint32_t size, uint32_t in_line, uint32_t out_line, uint32_t flags);
 
 // Enhanced top screen (see widescreen.cpp): 16:9 instead of 5:3, and an internal resolution

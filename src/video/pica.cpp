@@ -548,7 +548,12 @@ void draw(bool indexed) {
 
 std::mutex scene_lock;
 SceneInfo scene_published;
-SceneInfo scene_building; // the frames being drawn now (top and bottom passes)
+// BE4E renders both passes into a 240x400 surface. Attribute the pending draws
+// to a screen only once the display transfer tells us which one it was.
+struct {
+    int draws = 0, draws_3d = 0;
+    std::vector<uint64_t> textures;
+} pending_pass;
 
 // a cheap identity for a texture: size, format and its first bytes
 uint64_t texture_signature(const Texture &t) {
@@ -559,17 +564,15 @@ uint64_t texture_signature(const Texture &t) {
 
 void count_draw(bool is_3d) {
     uint32_t height = ((regs[FB_DIM] >> 12) & 0x3FF) + 1;
-    if (height == 400) {
-        scene_building.top_draws++;
-        if (is_3d) scene_building.top_3d_draws++;
-    } else if (height == 320) {
-        scene_building.bottom_draws++;
-        Texture t = load_texture(0);
-        if (t.data) {
-            uint64_t sig = texture_signature(t);
-            auto &v = scene_building.bottom_textures;
-            if (std::find(v.begin(), v.end(), sig) == v.end() && v.size() < 64) v.push_back(sig);
-        }
+    if (height != 400 && height != 320) return;
+    pending_pass.draws++;
+    if (is_3d) pending_pass.draws_3d++;
+    auto &v = pending_pass.textures;
+    if (v.size() >= 64) return;
+    Texture t = load_texture(0);
+    if (t.data) {
+        uint64_t sig = texture_signature(t);
+        if (std::find(v.begin(), v.end(), sig) == v.end()) v.push_back(sig);
     }
 }
 
@@ -720,9 +723,9 @@ void request_draw_burst(const std::string &dir, int frames) {
     draw_log_state = 1;
 }
 
-void scene_frame_done(uint32_t height) {
-    if (height == 400) anchored.clear(), centered.clear();
-    if (height == 400 && draw_log_state) {
+void scene_frame_done(LcdTarget target) {
+    if (target == LcdTarget::Top) anchored.clear(), centered.clear();
+    if (target == LcdTarget::Top && draw_log_state) {
         std::lock_guard lk(draw_log_lock);
         if (draw_log_state == 2) {
             if (FILE *f = std::fopen(draw_log_path.c_str(), "w")) {
@@ -744,20 +747,19 @@ void scene_frame_done(uint32_t height) {
         }
     }
     std::lock_guard lk(scene_lock);
-    if (height == 400) {
-        scene_published.top_draws = scene_building.top_draws;
-        scene_published.top_3d_draws = scene_building.top_3d_draws;
-        scene_building.top_draws = scene_building.top_3d_draws = 0;
-    } else if (height == 320) {
-        scene_published.bottom_draws = scene_building.bottom_draws;
-        scene_published.bottom_textures = std::move(scene_building.bottom_textures);
-        scene_building.bottom_draws = 0;
-        scene_building.bottom_textures.clear();
+    if (target == LcdTarget::Top) {
+        scene_published.top_draws = pending_pass.draws;
+        scene_published.top_3d_draws = pending_pass.draws_3d;
+    } else {
+        scene_published.bottom_draws = pending_pass.draws;
+        scene_published.bottom_textures.swap(pending_pass.textures);
     }
+    pending_pass.draws = pending_pass.draws_3d = 0;
+    pending_pass.textures.clear();
     scene_published.serial++;
 }
 
-bool top_has_3d() { return scene_published.top_3d_draws > 0 || scene_building.top_3d_draws > 0; }
+bool top_has_3d() { return scene_published.top_3d_draws > 0 || pending_pass.draws_3d > 0; }
 
 SceneInfo scene_info() {
     std::lock_guard lk(scene_lock);

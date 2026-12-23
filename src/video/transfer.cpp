@@ -58,33 +58,35 @@ void convert_transfer(const uint8_t *src, uint32_t in_w, uint32_t in_h, uint8_t 
     }
 }
 
-void display_transfer(uint32_t in, uint32_t out, uint32_t in_dims, uint32_t out_dims, uint32_t flags) {
+LcdTarget display_transfer(uint32_t in, uint32_t out, uint32_t in_dims, uint32_t out_dims, uint32_t flags) {
     LOG_GPU("display transfer %08x %ux%u -> %08x %ux%u flags %08x", in, in_dims & 0xFFFF, in_dims >> 16, out,
             out_dims & 0xFFFF, out_dims >> 16, flags);
     uint32_t in_w = in_dims & 0xFFFF, in_h = in_dims >> 16;
     uint32_t out_w = out_dims & 0xFFFF, out_h = out_dims >> 16;
     uint32_t in_fmt = (flags >> 8) & 7, out_fmt = (flags >> 12) & 7, scale = (flags >> 24) & 3;
-    scene_frame_done(in_h);
     if (flags & 8) {
         LOG("pica: display transfer in raw-copy mode is not supported");
-        return;
+        return LcdTarget::None;
     }
-    if (in_fmt > 4 || out_fmt > 4 || !in_w || !in_h || !out_w || !out_h) return;
+    if (in_fmt > 4 || out_fmt > 4 || !in_w || !in_h || !out_w || !out_h) return LcdTarget::None;
     uint32_t w = out_w >> (scale ? 1 : 0), h = out_h >> (scale == 2 ? 1 : 0);
     const uint8_t *src = any_ptr(in, in_w * in_h * fb_bpp(in_fmt));
     uint8_t *dst = any_ptr(out, w * h * fb_bpp(out_fmt));
     if (!src || !dst) {
         LOG("pica: display transfer %08x -> %08x outside mapped memory", in, out);
-        return;
+        return LcdTarget::None;
     }
+    LcdTarget target = lcd_target(w, h, flags);
+    if (target != LcdTarget::None) scene_frame_done(target);
     auto t0 = std::chrono::steady_clock::now();
-    if (gpu::display_transfer(in, out, in_w, in_h, out_w, out_h, flags)) return;
+    if (gpu::display_transfer(in, out, in_w, in_h, target == LcdTarget::Top, flags)) return target;
     gpu::before_cpu_read(in, in_w * in_h * fb_bpp(in_fmt));
     src = any_ptr(in, in_w * in_h * fb_bpp(in_fmt));
     wide_display_transfer(in, out, in_w, in_h, out_w, flags);
     convert_transfer(src, in_w, in_h, dst, out_w, out_h, flags);
     gpu::invalidate(out, w * h * fb_bpp(out_fmt));
     time_transfer += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
+    return target;
 }
 
 void texture_copy(uint32_t in, uint32_t out, uint32_t size, uint32_t in_line, uint32_t out_line, uint32_t) {

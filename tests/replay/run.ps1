@@ -39,6 +39,14 @@ if ($p.ExitCode -ne 0 -or $log -match 'fatal:' -or $log -notmatch 'renderer acti
     Get-Content "$out\boot.log" -Tail 15
     throw "KEY-3DS replay failed. See $out\boot.log"
 }
+# BE4E updates both screens at 30 Hz from a shared 240x400 target. Counting
+# input heights doubles the reported FPS and leaves the bottom pass empty.
+$samples = [regex]::Matches($log, '(?m)^fps: ([0-9.]+)')
+if (!$samples.Count -or $log -notmatch 'scene: top [1-9]\d* draws .*bottom [1-9]\d* draws') {
+    throw "Missing dual-screen statistics. See $out\boot.log"
+}
+$fps = [double]::Parse($samples[$samples.Count - 1].Groups[1].Value, [cultureinfo]::InvariantCulture)
+if ($fps -le 0 -or $fps -gt 35) { throw "Unexpected top-screen FPS $fps. See $out\boot.log" }
 Write-Host "Replay finished. Inspect $out\frames\scene_$last.png to confirm the scene."
 
 

@@ -223,8 +223,7 @@ struct Gsp : Service {
             if (c[4]) raise(PSC1);
             break;
         case 0x03: // DisplayTransfer(in, out, in dims, out dims, flags)
-            if ((c[3] >> 16) == 400) frames_rendered++;
-            pica::display_transfer(c[1], c[2], c[3], c[4], c[5]);
+            if (pica::display_transfer(c[1], c[2], c[3], c[4], c[5]) == pica::LcdTarget::Top) frames_rendered++;
             raise(PPF);
             break;
         case 0x04: // TextureCopy(in, out, size, in line/gap, out line/gap, flags)

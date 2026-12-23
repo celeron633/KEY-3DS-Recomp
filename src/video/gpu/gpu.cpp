@@ -1957,17 +1957,15 @@ bool memory_fill(uint32_t start, uint32_t end, uint32_t value, uint32_t control)
     return hit;
 }
 
-bool display_transfer(uint32_t in, uint32_t out, uint32_t in_w, uint32_t in_h, uint32_t out_w, uint32_t out_h,
-                      uint32_t flags) {
+bool display_transfer(uint32_t in, uint32_t out, uint32_t in_w, uint32_t in_h, bool top, uint32_t flags) {
     if (!ok) return false;
     apply_pending_invalidations();
     list_hashes.clear();
-    if (in_h == 400) { // a top-screen frame is done
+    if (top) {
         anchor_groups();
         placed.clear();
         hud_boxes.clear(), settle_candidates(), use_clock++;
     }
-    bool top = in_h == 400;
     // KEY3DS_TEST_READBACK: every frame goes GPU -> guest memory -> CPU transfer (tests readback)
     static const bool test_readback = std::getenv("KEY3DS_TEST_READBACK") != nullptr;
     if (test_readback) {
@@ -1988,7 +1986,6 @@ bool display_transfer(uint32_t in, uint32_t out, uint32_t in_w, uint32_t in_h, u
     flush();
     uint32_t hs = ((flags >> 24) & 3) ? 1 : 0, vs = ((flags >> 24) & 3) == 2 ? 1 : 0;
     int w = int(src->th >> vs), h = int(src->tw >> hs); // upright: rows of the output become columns
-    (void)out_w, (void)out_h;
 
     SDL_LockMutex(lcd_lock);
     LcdFrames &f = lcd[out];

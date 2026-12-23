@@ -26,8 +26,7 @@ void flush();
 
 // GX operations: true when the GPU handled them (the target lives on the GPU)
 bool memory_fill(uint32_t start, uint32_t end, uint32_t value, uint32_t control);
-bool display_transfer(uint32_t in, uint32_t out, uint32_t in_w, uint32_t in_h, uint32_t out_w, uint32_t out_h,
-                      uint32_t flags);
+bool display_transfer(uint32_t in, uint32_t out, uint32_t in_w, uint32_t in_h, bool top, uint32_t flags);
 // the CPU is about to read [addr, addr + size): GPU-drawn images there are copied back first
 void before_cpu_read(uint32_t addr, uint32_t size);
 // the CPU wrote to [addr, addr + size): GPU copies of that memory must be reloaded
