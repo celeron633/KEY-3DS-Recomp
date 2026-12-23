@@ -245,7 +245,10 @@ struct Gsp : Service {
             memory_fill(c[4], c[5], c[6], c[7] >> 16);
             pica::wide_memory_filled(c[1], c[3]);
             pica::wide_memory_filled(c[4], c[6]);
-            pica::gpu::memory_fill(c[1], c[3], c[2], c[7] & 0xFFFF);
+            // Both guest writes are already visible when the first GPU clear runs.
+            bool overlap = c[4] && c[6] > c[4] && vaddr(c[1]) < vaddr(c[4]) + (c[6] - c[4]) &&
+                           vaddr(c[4]) < vaddr(c[1]) + (c[3] - c[1]);
+            pica::gpu::memory_fill(c[1], c[3], c[2], c[7] & 0xFFFF, overlap);
             pica::gpu::memory_fill(c[4], c[6], c[5], c[7] >> 16);
             if (fps) fill_ms += std::chrono::duration<double, std::milli>(Clock::now() - start).count();
             if (c[1]) raise(PSC0);

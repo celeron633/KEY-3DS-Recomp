@@ -100,6 +100,11 @@ struct Surface {
     // guest memory when it and the texture last agreed (loaded, downloaded or filled): if it
     // changes, the CPU put something else there (memory is reused, e.g. for streamed map data)
     uint64_t guest_hash;
+    // A complete 32-bit clear always writes the same bytes for a given value.
+    // Cache its hash separately from the live hash used to detect guest writes.
+    uint32_t clear_value = 0;
+    uint64_t clear_hash = 0;
+    bool has_clear_hash = false;
     uint64_t last_used; // use_clock when last drawn to or sampled
     // frame interpolation: the same image as drawn halfway between the last frame and this one
     // (same size and format), holding this frame's in-between image when twin_frame is the frame
@@ -1910,7 +1915,7 @@ void flush() {
     if (use_clock - trimmed >= 120) trimmed = use_clock, trim_caches(600); // ~10 s unused
 }
 
-bool memory_fill(uint32_t start, uint32_t end, uint32_t value, uint32_t control) {
+bool memory_fill(uint32_t start, uint32_t end, uint32_t value, uint32_t control, bool overlap) {
     apply_pending_invalidations();
     list_hashes.clear();
     if (!ok || !start || end <= start) return false;
@@ -1943,7 +1948,19 @@ bool memory_fill(uint32_t start, uint32_t end, uint32_t value, uint32_t control)
             std::memcpy(bytes, &value, 4);
             uint32_t width = (control >> 8) & 3;
             Rgba c = width == 2 && s->format == FB_RGBA8 ? fb_decode(FB_RGBA8, bytes) : fb_decode(s->format, bytes);
-            s->drawn = false, s->guest_hash = guest_hash(*s); // the fill already wrote guest memory
+            s->drawn = false;
+            // GSP has already filled guest memory. Partial clears or incomplete
+            // final words still depend on the previous contents of the surface.
+            if (!overlap && width == 2 && end - start == s->bytes() && (s->bytes() & 3) == 0) {
+                if (!s->has_clear_hash || s->clear_value != value) {
+                    s->clear_hash = guest_hash(*s);
+                    s->clear_value = value;
+                    s->has_clear_hash = true;
+                }
+                s->guest_hash = s->clear_hash;
+            } else {
+                s->guest_hash = guest_hash(*s);
+            }
             SDL_GPUColorTargetInfo ct{};
             ct.texture = s->tex;
             ct.clear_color = {c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, c.a / 255.0f};
@@ -1953,7 +1970,6 @@ bool memory_fill(uint32_t start, uint32_t end, uint32_t value, uint32_t control)
         }
     }
     if (cmd) SDL_SubmitGPUCommandBuffer(cmd);
-    (void)end;
     return hit;
 }
 
