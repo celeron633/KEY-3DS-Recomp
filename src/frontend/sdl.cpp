@@ -41,6 +41,7 @@ int frame_width[2] = {TOP_WIDTH, BOTTOM_WIDTH}, frame_height[2] = {SCREEN_HEIGHT
 // frames rendered on the GPU: the texture to show instead of `frames`
 SDL_GPUTexture *gpu_frame[2] = {nullptr, nullptr};
 bool frame_dirty[2] = {false, false};
+uint64_t pending_top_serial = 0; // protected by frame_lock
 
 std::mutex input_lock;
 Input current_input;
@@ -671,11 +672,12 @@ void present(int screen, const uint8_t *rgba, int width, int height) {
     frames[screen].assign(rgba, rgba + size_t(width) * height * 4);
     frame_width[screen] = width, frame_height[screen] = height;
     gpu_frame[screen] = nullptr;
+    if (screen == 0) pending_top_serial = 2 * game_frames.load(std::memory_order_relaxed);
     frame_dirty[screen] = true;
     if (screen == 0) frame_ready.notify_one();
 }
 
-void present_gpu(int screen, SDL_GPUTexture *texture, int width, int height) {
+void present_gpu(int screen, SDL_GPUTexture *texture, int width, int height, uint64_t serial) {
     if (screen == 0) {
         static const int trace_from = std::getenv("KEY3DS_TRACE_FROM") ? std::atoi(std::getenv("KEY3DS_TRACE_FROM")) : -1;
         if (++top_frames == trace_from) log_cfg::gpu = true;
@@ -683,6 +685,7 @@ void present_gpu(int screen, SDL_GPUTexture *texture, int width, int height) {
     }
     std::lock_guard lk(frame_lock);
     gpu_frame[screen] = texture;
+    if (screen == 0) pending_top_serial = serial;
     frame_width[screen] = width, frame_height[screen] = height;
     frame_dirty[screen] = true;
     if (screen == 0) frame_ready.notify_one();
@@ -817,6 +820,7 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
     const std::string game_id = be4e::id;
     if (device && !pica::gpu::init(device)) LOG("GPU renderer unavailable; drawing on the CPU");
 
+    bool interpolate = false;
     auto apply_display = [&] {
         SDL_SetRenderVSync(renderer, s.vsync ? 1 : 0);
         SDL_SetWindowFullscreen(window, s.fullscreen);
@@ -825,8 +829,9 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
         pica::gpu::set_sharpness(s.sharpness);
         pica::set_hud_scale(float(s.hud_size) / 100.0f);
         pica::set_camera_zoom(float(s.camera_zoom) / 100.0f);
-        pica::set_frame_interpolation(s.frame_interpolation);
-        if (const char *e = std::getenv("KEY3DS_INTERP")) pica::set_frame_interpolation(std::atoi(e) != 0);
+        interpolate = s.frame_interpolation;
+        if (const char *e = std::getenv("KEY3DS_INTERP")) interpolate = std::atoi(e) != 0;
+        pica::set_frame_interpolation(interpolate);
         if (const char *e = std::getenv("KEY3DS_ZOOM")) pica::set_camera_zoom(float(std::atoi(e)) / 100.0f);
         if (const char *e = std::getenv("KEY3DS_HUD")) pica::set_hud_scale(float(std::atoi(e)) / 100.0f);
         if (const char *e = std::getenv("KEY3DS_SCALE")) pica::set_resolution_scale(std::atoi(e)); // test overrides
@@ -915,7 +920,8 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
     bool wait_for_release = false;
     uint64_t fps_since = SDL_GetTicks();
     uint64_t fps_start = game_frames.load(std::memory_order_relaxed);
-    char fps_label[32] = "FPS --";
+    uint64_t shown_serial = 0, presented_serial = 0, outputs = 0;
+    char fps_label[48] = "FPS --";
 
     uint64_t last_scene = 0;
     Context candidate = CTX_OTHER;
@@ -1062,6 +1068,7 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
             std::lock_guard lk(frame_lock);
             for (int i = 0; i < 2; i++) {
                 if (!frame_dirty[i]) continue;
+                if (i == 0) shown_serial = pending_top_serial;
                 if (gpu_frame[i]) { // shown directly; keep canvas stable and cap growth to current widescreen setting
                     float logical = float(frame_width[i]) * SCREEN_HEIGHT / float(frame_height[i]);
                     if (i == 0 && logical > layout.top_width && logical <= max_top)
@@ -1139,7 +1146,13 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
         const uint64_t now = SDL_GetTicks();
         if (now - fps_since >= 1000) {
             uint64_t frames = game_frames.load(std::memory_order_relaxed);
-            std::snprintf(fps_label, sizeof fps_label, "FPS %.1f", 1000.0 * (frames - fps_start) / (now - fps_since));
+            const double per_second = 1000.0 / (now - fps_since);
+            const double game_fps = (frames - fps_start) * per_second;
+            if (interpolate)
+                std::snprintf(fps_label, sizeof fps_label, "Game %.1f  Out %.1f FPS", game_fps, outputs * per_second);
+            else
+                std::snprintf(fps_label, sizeof fps_label, "FPS %.1f", game_fps);
+            outputs = 0;
             fps_start = frames;
             fps_since = now;
         }
@@ -1212,7 +1225,10 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
             f << "\n";
             LOG("captured %s", utf8_path(dir / name).c_str());
         }
-        SDL_RenderPresent(renderer); // paced by vsync
+        if (SDL_RenderPresent(renderer) && layout.shown[0] && shown_serial > presented_serial) {
+            presented_serial = shown_serial;
+            ++outputs;
+        }
     }
 }
 

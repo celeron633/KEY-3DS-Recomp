@@ -35,7 +35,7 @@ void game_frame();
 void present(int screen, const uint8_t *rgba, int width, int height);
 
 // the same, for a frame the GPU renderer produced (upright RGBA8 texture on the shared device)
-void present_gpu(int screen, SDL_GPUTexture *texture, int width, int height);
+void present_gpu(int screen, SDL_GPUTexture *texture, int width, int height, uint64_t serial);
 
 // queues `frames` stereo s16 samples at the DSP rate (32728 Hz) for playback; any thread
 void play_audio(const int16_t *samples, int frames);

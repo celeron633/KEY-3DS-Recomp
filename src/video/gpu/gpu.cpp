@@ -908,6 +908,7 @@ SDL_GPUShader *make_shader(const unsigned char *code, size_t size, SDL_GPUShader
 // Each LCD framebuffer's GPU images, round robin
 struct LcdFrames {
     SDL_GPUTexture *tex[3] = {};
+    uint64_t serial = 0;
     int w = 0, h = 0, next = 0, latest = -1;
 };
 std::map<uint32_t, LcdFrames> lcd; // by guest virtual address of the LCD framebuffer
@@ -1139,6 +1140,7 @@ void release_twins() {
 // and the game's), so a frame that comes a VBlank late still finds one; one at 60 fps
 struct TopQueue {
     SDL_GPUTexture *tex[8] = {};
+    uint64_t serial[8] = {};
     int w = 0, h = 0, next = 0, latest = -1;
     std::deque<int> ready;
     size_t depth = 1;
@@ -2059,7 +2061,12 @@ bool display_transfer(uint32_t in, uint32_t out, uint32_t in_w, uint32_t in_h, b
 
     SDL_LockMutex(lcd_lock);
     f.latest = slot;
+    // Even IDs identify original transfers in both paths. Only a real intermediate
+    // frame gets its own odd ID. Requeued slots and repeated VBlanks keep their ID.
+    if (top) f.serial = 2 * (frame_serial + 1);
     if (queue) {
+        q.serial[qslot] = f.serial;
+        if (mid) q.serial[qmid] = f.serial - 1;
         if (mid) interp_stats.mids++;
         else if (!interp_this) interp_stats.not_planned++;
         else if (!twin_live(src)) interp_stats.no_twin++;
@@ -2113,23 +2120,27 @@ void invalidate(uint32_t addr, uint32_t size) {
     SDL_UnlockMutex(lcd_lock);
 }
 
-bool present_lcd(int screen, uint32_t addr, void (*publish)(int screen, SDL_GPUTexture *tex, int w, int h)) {
+bool present_lcd(int screen, uint32_t addr, void (*publish)(int, SDL_GPUTexture *, int, int, uint64_t)) {
     if (!ok) return false;
     SDL_LockMutex(lcd_lock);
     SDL_GPUTexture *t = nullptr;
     int w = 0, h = 0;
+    uint64_t serial = 0;
     if (screen == 0) {
         const TopQueue &q = top_queue;
-        if (interp_wanted && q.latest >= 0 && vblanks.load() - q.last_push < 8)
+        if (interp_wanted && q.latest >= 0 && vblanks.load() - q.last_push < 8) {
             t = q.tex[q.latest], w = q.w, h = q.h;
+            serial = q.serial[q.latest];
+        }
     }
     if (!t) {
         if (auto it = lcd.find(addr); it != lcd.end() && it->second.latest >= 0) {
             t = it->second.tex[it->second.latest];
             w = it->second.w, h = it->second.h;
+            serial = it->second.serial;
         }
     }
-    if (t) publish(screen, t, w, h); // lock order: lcd_lock -> frame_lock
+    if (t) publish(screen, t, w, h, serial); // lock order: lcd_lock -> frame_lock
     SDL_UnlockMutex(lcd_lock);
     return t != nullptr;
 }
