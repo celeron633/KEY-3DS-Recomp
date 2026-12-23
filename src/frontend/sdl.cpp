@@ -14,6 +14,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -31,6 +33,7 @@ constexpr int WIDTHS[2] = {TOP_WIDTH, BOTTOM_WIDTH};
 constexpr int CIRCLE_MAX = 156;
 
 std::mutex frame_lock;
+std::condition_variable frame_ready;
 std::vector<uint8_t> frames[2] = {std::vector<uint8_t>(TOP_WIDTH * SCREEN_HEIGHT * 4),
                                   std::vector<uint8_t>(BOTTOM_WIDTH * SCREEN_HEIGHT * 4)};
 int frame_width[2] = {TOP_WIDTH, BOTTOM_WIDTH}, frame_height[2] = {SCREEN_HEIGHT, SCREEN_HEIGHT};
@@ -644,6 +647,7 @@ void present(int screen, const uint8_t *rgba, int width, int height) {
     frame_width[screen] = width, frame_height[screen] = height;
     gpu_frame[screen] = nullptr;
     frame_dirty[screen] = true;
+    if (screen == 0) frame_ready.notify_one();
 }
 
 void present_gpu(int screen, SDL_GPUTexture *texture, int width, int height) {
@@ -656,6 +660,7 @@ void present_gpu(int screen, SDL_GPUTexture *texture, int width, int height) {
     gpu_frame[screen] = texture;
     frame_width[screen] = width, frame_height[screen] = height;
     frame_dirty[screen] = true;
+    if (screen == 0) frame_ready.notify_one();
 }
 
 void run(void (*start)(const char *dump), const char *cli_dump) {
@@ -699,8 +704,9 @@ void run(void (*start)(const char *dump), const char *cli_dump) {
     if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable))
         scale = std::clamp(std::min(float(usable.w) / layout.w, float(usable.h) / layout.h) * 0.85f, 1.0f, 6.0f);
     const std::string title = std::string("KEY-3DS - ") + be4e::title;
+    const bool hidden = std::getenv("KEY3DS_HIDDEN") != nullptr;
     SDL_Window *window = SDL_CreateWindow(title.c_str(), int(layout.w * scale), int(layout.h * scale),
-                                          SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (std::getenv("KEY3DS_HIDDEN") ? SDL_WINDOW_HIDDEN : 0));
+                                          SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (hidden ? SDL_WINDOW_HIDDEN : 0));
     if (!window) fatal("cannot create window: %s", SDL_GetError());
     // with the GPU renderer, the window's renderer shares its device, so GPU-rendered frames are
     // shown without copies
@@ -745,7 +751,7 @@ void run(void (*start)(const char *dump), const char *cli_dump) {
     };
     create_renderer();
     fatal_window = window;
-    if (!std::getenv("KEY3DS_HIDDEN")) fatal_hook = show_fatal;
+    if (!hidden) fatal_hook = show_fatal;
     SDL_SetRenderVSync(renderer, 1);
 
     const std::string game_id = be4e::id;
@@ -854,6 +860,12 @@ void run(void (*start)(const char *dump), const char *cli_dump) {
         SDL_free(ids);
     }
     for (;;) {
+        // Hidden swapchains can return immediately from Present. Follow the replay
+        // clock and still service SDL events and control files if the game stalls.
+        if (hidden) {
+            std::unique_lock lk(frame_lock);
+            frame_ready.wait_for(lk, std::chrono::milliseconds(50), [] { return frame_dirty[0]; });
+        }
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             switch (e.type) {
