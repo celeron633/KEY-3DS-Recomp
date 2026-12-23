@@ -1,71 +1,73 @@
 # KEY-3DS-Recomp
 
-**简体中文** · [English](README.en.md)
+**English** · [简体中文](README.zh-CN.md)
 
-将 Nintendo 3DS 美版《毛线卡比》（Kirby's Extra Epic Yarn）静态重编译到 PC。构建工具从你的卡带镜像生成本机游戏模块，C++ 运行时负责双屏显示、输入、音频和存档。
+A PC port of the US edition of *Kirby's Extra Epic Yarn* for Nintendo 3DS, built using static recompilation. The build tools turn your cartridge dump into a native game module. The C++ runtime handles dual-screen rendering, input, audio, and saves.
 
-**当前进度**　Windows x64 已在 Vulkan 2× 下从冷启动进入第一关 Patch Castle 普通模式，并验证角色移动。完整通关、退出后重读存档、实际音频输出和 Linux 支持仍待验证。
+**Current status** — On Windows x64 with Vulkan at 2× internal resolution, a replay from a fresh start reached Patch Castle in Normal Mode and confirmed character movement. A full playthrough, loading saves after restarting, audio playback through speakers, and Linux support remain unverified.
 
-## 快速开始
+## Quick start
 
-已有本机构建时，双击 `build/bin/KEY-3DS.exe` 即可试玩。首次构建请按以下步骤操作。
+If you've already built the game on this PC, double-click `build/bin/KEY-3DS.exe`. For your first build, follow these steps.
 
-### 1. 准备卡带镜像
+### 1. Prepare your cartridge dump
 
-使用自己导出的已解密美版卡带镜像（`CTR-P-BE4E`），不叠加更新包。核对[版本与指纹](docs/architecture/be4e.md)后，将文件放在以下任一路径。两者都有时默认优先使用 `.cci`。
+Use your own decrypted US cartridge dump (`CTR-P-BE4E`) without updates. Check the [version and file hashes](docs/architecture/be4e.md), then place the file at either path. If both exist, the default is `.cci`.
 
 ```text
 local/dumped/Kirby's Extra Epic Yarn.cci
 local/dumped/Kirby's Extra Epic Yarn.3ds
 ```
 
-### 2. 安装构建工具
+### 2. Install the build tools
 
-安装 Visual Studio 的 MSVC x64 工具和 Windows SDK，以及 CMake 3.24+、Ninja、Python 3、Rust MSVC 和 Cargo。脚本会自动准备 SDL3、Dear ImGui 和 nlohmann/json，首次下载依赖需要联网。
+Install the MSVC x64 tools and Windows SDK from Visual Studio, plus CMake 3.24+, Ninja, Python 3, and the Rust MSVC toolchain with Cargo. The scripts set up SDL3, Dear ImGui and nlohmann/json automatically. The first build needs internet access to fetch dependencies.
 
-### 3. 构建与启动
+### 3. Build and launch
 
-在项目根目录打开 PowerShell，依次执行以下命令。
+Open PowerShell in the project root and run the commands below in order.
 
 ```powershell
-.\scripts\windows\generate.cmd       # 提取程序并生成 C 代码
-.\scripts\windows\build-module.cmd   # 编译游戏模块 be4e.dll
-.\scripts\windows\build.cmd          # 编译运行时 KEY-3DS.exe
+.\scripts\windows\generate.cmd       # Extract the program and generate C code
+.\scripts\windows\build-module.cmd   # Build the game module, be4e.dll
+.\scripts\windows\build.cmd          # Build the runtime, KEY-3DS.exe
 .\build\bin\KEY-3DS.exe
 ```
 
-启动时仍需读取镜像中的游戏资源，请保留原文件。仓库不包含卡带镜像、生成的游戏代码或游戏 DLL。
+Keep the dump in place after building. The runtime reads game assets from it each time you play. This repository contains no cartridge dump, generated game code, or game DLL.
 
-### 4. 打包便携版
+### 4. Build a portable ZIP
 
-运行 [scripts/windows/package.cmd](scripts/windows/package.cmd) 可生成 `build/package/KEY-3DS-win64.zip`。完整解压后双击包内的 `KEY-3DS.exe`。ZIP 包含个人卡带镜像和游戏模块，仅供本人使用。已有存档和设置不会打包。详见[打包说明](docs/build/README.md#一键打包)。
+Run [scripts/windows/package.cmd](scripts/windows/package.cmd) to create `build/package/KEY-3DS-win64.zip`. Extract the entire archive and double-click `KEY-3DS.exe`. The ZIP includes your personal cartridge dump and game module. Keep it private. Existing saves and settings stay on the build machine.
 
-## 默认操作
+## Default controls
 
-| 3DS 操作 | 键盘 / 鼠标 |
+| 3DS control | Keyboard / mouse |
 | --- | --- |
-| 十字键 / 滑动摇杆 | 方向键 / WASD |
+| D-pad / Circle Pad | Arrow keys / WASD |
 | A / B / X / Y | K / J / I / U |
 | L / R · ZL / ZR | Q / E · 1 / 3 |
 | Start / Select | Enter / Backspace |
-| 触摸下屏 | 鼠标左键 |
-| 切换全屏 | F11 |
-| 游戏内设置 | Esc |
+| Touch screen | Left-click the bottom screen |
+| Toggle fullscreen | F11 |
+| In-game settings | Esc |
 
-按 Esc 打开菜单，Q / E 翻页，方向键选择和调整，Enter 确认。S 保存，D 放弃未保存的修改，Esc 保存并关闭。菜单打开时游戏继续运行。可在「基本」页开启帧率显示。
+Press Esc to open the menu. Use Q / E to switch tabs, arrows to select and adjust, and Enter to confirm. S saves, D discards pending changes, and Esc saves and closes. Gameplay continues in the background.
 
-首次直接启动会创建 `local/run/play/settings.json`。配置[按功能分组](docs/build/README.md#配置文件)，`game.rom` 支持绝对路径或相对 EXE 的路径，`graphics.resolution` 默认为 2×。启动无需 PowerShell，根目录的 [Play.cmd](Play.cmd) 仅转发给 EXE。
+Launching the EXE directly creates `local/run/play/settings.json` on first use. Set `game.rom` to an absolute path or a path relative to the EXE. Internal resolution (`graphics.resolution`) defaults to 2×. [Play.cmd](Play.cmd) is an optional shortcut. Playing requires no PowerShell scripts.
 
-试玩存档位于 `local/run/play/state/games/00040000001d1e00/save/`。自动回放使用独立的存档目录。
+Saves are stored in `local/run/play/state/games/00040000001d1e00/save/`. Automated replays use separate save directories.
 
-## 自检与开发
+## Testing and development
 
-在项目根目录运行 `.\tests\replay\run.ps1 -Mode check` 可检查标题画面（600 帧），运行 `.\tests\replay\run.ps1 -Mode stage` 可回放至第一关（8,300 帧）。日志和截图保存在 `local/run/replay-*/`。
+From the project root, run `.\tests\replay\run.ps1 -Mode check` for a 600-frame title screen check or `.\tests\replay\run.ps1 -Mode stage` for an 8,300-frame replay through the start of the first stage. Logs and screenshots are saved under `local/run/replay-*/`.
 
-游戏运行时查不到已重编译的函数入口，会自动使用 [ARM11 解释器](docs/architecture/README.md#arm-和-thumb-回退)。正常试玩时，首次遇到遗漏会创建 `local/run/play/arm-misses.tsv`，记录地址、指令集和返回位置。
+When a function entry is missing from the native module, the host falls back to the ARM11 interpreter. During normal play, the first miss creates `local/run/play/arm-misses.tsv` with the address, instruction set, and link register.
 
-[构建说明](docs/build/README.md) · [运行时架构](docs/architecture/README.md) · [C++ 文件索引](docs/development/README.md) · [测试记录](docs/testing/README.md) · [文档首页](docs/README.md)
+Further documentation is in Simplified Chinese.
 
-## 许可与致谢
+[Build guide](docs/build/README.md) · [Runtime architecture](docs/architecture/README.md) · [C++ file index](docs/development/README.md) · [Test results](docs/testing/README.md) · [Documentation index](docs/README.md)
 
-本项目派生自 [Clockwork](https://github.com/watchmakerers/clockwork/tree/118cdcaee63d2f79b1ee36e2908eb8911e776f04)，采用 [GPL-3.0-only](LICENSE)。上游版权声明与许可见[第三方声明](licenses/third-party.txt)。
+## License and credits
+
+This project is derived from [Clockwork](https://github.com/watchmakerers/clockwork/tree/118cdcaee63d2f79b1ee36e2908eb8911e776f04) and is licensed under [GPL-3.0-only](LICENSE). See the [third-party notices](licenses/third-party.txt) for upstream copyright and license terms.
