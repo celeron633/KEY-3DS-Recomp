@@ -4,7 +4,7 @@
 
 ## 首次构建
 
-需要 Visual Studio 的 MSVC x64 和 Windows SDK、CMake 3.24+、Ninja、Python 3、Rust MSVC 与 Cargo。脚本会准备 SDL3 3.4.16，首次下载依赖需要联网。
+需要 Visual Studio 的 MSVC x64 和 Windows SDK、CMake 3.24+、Ninja、Python 3、Rust MSVC 与 Cargo。脚本会准备 SDL3 3.4.16 和 Dear ImGui 1.92.5，首次下载依赖需要联网。
 
 ```powershell
 .\scripts\windows\generate.cmd
@@ -29,5 +29,7 @@
 ## 试玩
 
 双击 [Play.cmd](../../Play.cmd)。方向键移动，WASD 控制摇杆，K / J / I / U 对应 A / B / X / Y，Q / E 对应 L / R。Enter 开始，Backspace 选择，鼠标点击下屏，F11 切换全屏。
+
+Esc 打开设置。用鼠标或 Q / E 切换基本、图形、双屏、按键四页。方向键选择和调整，Enter 确认，S 保存，D 放弃未保存的更改，Esc 保存并关闭。绑定时 Esc 取消，Del 清除选中的绑定，R 恢复默认按键。菜单打开时游戏继续运行，菜单输入不会传给游戏。
 
 存档位于 `local/run/play/state/games/00040000001d1e00/save/`。[自动回放](../testing/README.md)使用独立目录。

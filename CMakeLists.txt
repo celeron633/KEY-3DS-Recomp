@@ -26,6 +26,7 @@ if(KEY_BUILD_MODULE)
 endif()
 if(KEY_BUILD_HOST)
     include(cmake/SDL.cmake)
+    include(cmake/ImGui.cmake)
     add_subdirectory(src)
 endif()
 

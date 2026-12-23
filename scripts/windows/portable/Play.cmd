@@ -3,7 +3,6 @@ setlocal
 pushd "%~dp0" || exit /b 1
 set "KEY3DS_HOME=data"
 set "KEY3DS_STATE_DIR=data\state"
-set "KEY3DS_SCALE=2"
 set "KEY3DS_ASYNC_GPU="
 set "KEY3DS_HIDDEN="
 set "KEY3DS_HEADLESS="

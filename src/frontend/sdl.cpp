@@ -5,6 +5,7 @@
 #include "kernel/kernel.h"
 #include "common/log.h"
 #include "settings.h"
+#include "osd.h"
 #include "video/gpu/gpu.h"
 #include "video/pica.h"
 #include "video/upscale.h"
@@ -757,22 +758,24 @@ void run(void (*start)(const char *dump), const char *cli_dump) {
     const std::string game_id = be4e::id;
     if (device && !pica::gpu::init(device)) LOG("GPU renderer unavailable; drawing on the CPU");
 
-    // apply the settings
-    SDL_SetRenderVSync(renderer, s.vsync ? 1 : 0);
-    SDL_SetWindowFullscreen(window, s.fullscreen);
-    pica::set_widescreen(s.widescreen);
-    pica::set_resolution_scale(s.resolution);
-    pica::set_hud_scale(float(s.hud_size) / 100.0f);
-    pica::set_camera_zoom(float(s.camera_zoom) / 100.0f);
-    pica::set_frame_interpolation(s.frame_interpolation);
+    auto apply_display = [&] {
+        SDL_SetRenderVSync(renderer, s.vsync ? 1 : 0);
+        SDL_SetWindowFullscreen(window, s.fullscreen);
+        pica::set_widescreen(s.widescreen);
+        pica::set_resolution_scale(s.resolution);
+        pica::set_hud_scale(float(s.hud_size) / 100.0f);
+        pica::set_camera_zoom(float(s.camera_zoom) / 100.0f);
+        pica::set_frame_interpolation(s.frame_interpolation);
+        if (const char *e = std::getenv("KEY3DS_INTERP")) pica::set_frame_interpolation(std::atoi(e) != 0);
+        if (const char *e = std::getenv("KEY3DS_ZOOM")) pica::set_camera_zoom(float(std::atoi(e)) / 100.0f);
+        if (const char *e = std::getenv("KEY3DS_HUD")) pica::set_hud_scale(float(std::atoi(e)) / 100.0f);
+        if (const char *e = std::getenv("KEY3DS_SCALE")) pica::set_resolution_scale(std::atoi(e)); // test overrides
+        if (const char *e = std::getenv("KEY3DS_WIDESCREEN")) pica::set_widescreen(std::atoi(e) != 0);
+    };
+    apply_display();
     bool ai = s.ai_upscale;
     if (const char *e = std::getenv("KEY3DS_AI_UPSCALE")) ai = std::atoi(e) != 0; // test override
     upscale::configure(ai && pica::gpu::active(), s.ai_upscale_factor);
-    if (const char *e = std::getenv("KEY3DS_INTERP")) pica::set_frame_interpolation(std::atoi(e) != 0);
-    if (const char *e = std::getenv("KEY3DS_ZOOM")) pica::set_camera_zoom(float(std::atoi(e)) / 100.0f);
-    if (const char *e = std::getenv("KEY3DS_HUD")) pica::set_hud_scale(float(std::atoi(e)) / 100.0f);
-    if (const char *e = std::getenv("KEY3DS_SCALE")) pica::set_resolution_scale(std::atoi(e)); // test overrides
-    if (const char *e = std::getenv("KEY3DS_WIDESCREEN")) pica::set_widescreen(std::atoi(e) != 0);
     open_audio();
     if (audio_stream) SDL_SetAudioStreamGain(audio_stream, float(s.volume) / 100.0f);
     layout.game = game_id;
@@ -848,6 +851,12 @@ void run(void (*start)(const char *dump), const char *cli_dump) {
         return tex;
     };
 
+    Osd osd(window, renderer);
+    bool wait_for_release = false;
+    uint64_t fps_since = SDL_GetTicks();
+    int fps_start = top_frames.load();
+    char fps_label[32] = "FPS --";
+
     uint64_t last_scene = 0;
     Context candidate = CTX_OTHER;
     int candidate_frames = 0;
@@ -868,6 +877,7 @@ void run(void (*start)(const char *dump), const char *cli_dump) {
         }
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
+            if (osd.event(e)) continue;
             switch (e.type) {
             case SDL_EVENT_QUIT: std::_Exit(0);
             case SDL_EVENT_GAMEPAD_ADDED:
@@ -935,6 +945,19 @@ void run(void (*start)(const char *dump), const char *cli_dump) {
             }
         }
 
+        if (osd.take_changes()) {
+            apply_display();
+            layout.top_width = s.widescreen ? 428.0f : float(TOP_WIDTH);
+            relayout(false);
+            for (auto *tex : textures) SDL_SetTextureScaleMode(tex, scale_mode());
+            for (auto &[raw, item] : wrapped)
+                if (item.tex) SDL_SetTextureScaleMode(item.tex, scale_mode());
+            std::lock_guard lk(audio_lock);
+            audio_mono = s.mono;
+            bool muted = s.mute_in_background && !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS);
+            if (audio_stream) SDL_SetAudioStreamGain(audio_stream, muted ? 0 : float(s.volume) / 100.0f);
+        }
+
         // smart layout: follow what the game shows, once it has shown it for a few frames
         if (s.single_screen && s.smart_layout) {
             pica::SceneInfo scene = pica::scene_info();
@@ -968,7 +991,10 @@ void run(void (*start)(const char *dump), const char *cli_dump) {
         }
         {
             std::lock_guard lk(input_lock);
-            current_input = in;
+            // A held menu button must not become a game press when closing the overlay.
+            if (osd.visible()) wait_for_release = true;
+            else if (!in.buttons && !in.touching && !in.circle_x && !in.circle_y) wait_for_release = false;
+            current_input = wait_for_release ? Input{} : in;
         }
 
         {
@@ -1050,6 +1076,22 @@ void run(void (*start)(const char *dump), const char *cli_dump) {
             SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
             SDL_RenderDebugText(renderer, x, y, message.c_str());
         }
+        const uint64_t now = SDL_GetTicks();
+        if (now - fps_since >= 1000) {
+            int frames = top_frames.load();
+            std::snprintf(fps_label, sizeof fps_label, "FPS %.1f", 1000.0 * (frames - fps_start) / (now - fps_since));
+            fps_start = frames;
+            fps_since = now;
+        }
+        if (s.show_fps && !osd.visible()) {
+            SDL_FRect box{3, 3, float(std::strlen(fps_label) * SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE + 8), 15};
+            SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColor(renderer, 9, 12, 19, 210);
+            SDL_RenderFillRect(renderer, &box);
+            SDL_SetRenderDrawColor(renderer, 231, 235, 245, 255);
+            SDL_RenderDebugText(renderer, 7, 7, fps_label);
+        }
+        osd.draw();
         // KEY3DS_WINDOW_SCREENSHOT=<prefix>:<frame>[:<every>:<count>]: saves what the window shows
         // at game frame <frame> (then every <every> frames, <count> times) as <prefix>N.png, then quits
         static const char *window_shot = std::getenv("KEY3DS_WINDOW_SCREENSHOT");

@@ -20,7 +20,7 @@ local/dumped/Kirby's Extra Epic Yarn.cci
 
 ### 2. 安装构建工具
 
-安装 Visual Studio 的 MSVC x64 工具和 Windows SDK，以及 CMake 3.24+、Ninja、Python 3、Rust MSVC 和 Cargo。脚本会自动准备 SDL3，首次下载依赖需要联网。
+安装 Visual Studio 的 MSVC x64 工具和 Windows SDK，以及 CMake 3.24+、Ninja、Python 3、Rust MSVC 和 Cargo。脚本会自动准备 SDL3 和 Dear ImGui，首次下载依赖需要联网。
 
 ### 3. 构建与启动
 
@@ -49,6 +49,9 @@ local/dumped/Kirby's Extra Epic Yarn.cci
 | Start / Select | Enter / Backspace |
 | 触摸下屏 | 鼠标左键 |
 | 切换全屏 | F11 |
+| 游戏内设置 | Esc |
+
+按 Esc 打开菜单，Q / E 翻页，方向键选择和调整，Enter 确认。S 保存，D 放弃未保存的修改，Esc 保存并关闭。菜单打开时游戏继续运行。可在「基本」页开启帧率显示。
 
 试玩存档位于 `local/run/play/state/games/00040000001d1e00/save/`。自动回放使用独立的存档目录。
 

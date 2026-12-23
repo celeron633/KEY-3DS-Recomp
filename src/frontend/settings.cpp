@@ -108,7 +108,9 @@ void Settings::load() {
         if (eq == std::string::npos) continue;
         std::string k = line.substr(0, eq), v = line.substr(eq + 1);
         bool b = v == "1";
-        if (k.rfind("layout.", 0) == 0) layouts[k.substr(7)] = v;
+        if (k == "show_fps") show_fps = b;
+        else if (k == "osd_chinese") osd_chinese = b;
+        else if (k.rfind("layout.", 0) == 0) layouts[k.substr(7)] = v;
         else if (k == "single_screen") single_screen = b;
         else if (k == "swap_screens") swap_screens = b;
         else if (k == "picture_in_picture") picture_in_picture = b;
@@ -117,16 +119,16 @@ void Settings::load() {
         else if (k == "widescreen") widescreen = b;
         else if (k == "fullscreen") fullscreen = b;
         else if (k == "vsync") vsync = b;
-        else if (k == "filter") filter = std::atoi(v.c_str());
-        else if (k == "resolution") resolution = std::atoi(v.c_str());
-        else if (k == "hud_size") hud_size = std::atoi(v.c_str());
-        else if (k == "camera_zoom") camera_zoom = std::atoi(v.c_str());
+        else if (k == "filter") filter = std::clamp(std::atoi(v.c_str()), 0, 2);
+        else if (k == "resolution") resolution = std::clamp(std::atoi(v.c_str()), 1, 4);
+        else if (k == "hud_size") hud_size = std::clamp(std::atoi(v.c_str()), 40, 100);
+        else if (k == "camera_zoom") camera_zoom = std::clamp(std::atoi(v.c_str()), 60, 100);
         else if (k == "gpu_renderer") gpu_renderer = b;
         else if (k == "frame_interpolation") frame_interpolation = b;
         else if (k == "ai_upscale") ai_upscale = b;
         else if (k == "ai_upscale_factor") ai_upscale_factor = std::atoi(v.c_str()) >= 4 ? 4 : 2;
         else if (k == "prefer_integrated_gpu") prefer_integrated_gpu = b;
-        else if (k == "volume") volume = std::atoi(v.c_str());
+        else if (k == "volume") volume = std::clamp(std::atoi(v.c_str()), 0, 100);
         else if (k == "audio_device") audio_device = v;
         else if (k == "mute_in_background") mute_in_background = b;
         else if (k == "mono") mono = b;
@@ -144,9 +146,14 @@ void Settings::load() {
     }
 }
 
-void Settings::save() const {
-    std::ofstream f(file());
-    f << "single_screen=" << single_screen << "\n"
+bool Settings::save() const {
+    auto temp = file();
+    temp += "." + std::to_string(SDL_GetCurrentThreadID()) + ".tmp";
+    std::ofstream f(temp);
+    if (!f) return false;
+    f << "show_fps=" << show_fps << "\n"
+      << "osd_chinese=" << osd_chinese << "\n"
+      << "single_screen=" << single_screen << "\n"
       << "swap_screens=" << swap_screens << "\n"
       << "picture_in_picture=" << picture_in_picture << "\n"
       << "smart_layout=" << smart_layout << "\n"
@@ -178,6 +185,12 @@ void Settings::save() const {
         f << "key_" << CONTROLS[i].id << "=" << (keys[i] ? SDL_GetScancodeName(SDL_Scancode(keys[i])) : "") << "\n";
         f << "pad_" << CONTROLS[i].id << "=" << pad_id(pad[i]) << "\n";
     }
+    f.close();
+    std::error_code ec;
+    if (f) std::filesystem::rename(temp, file(), ec);
+    if (f && !ec) return true;
+    std::filesystem::remove(temp, ec);
+    return false;
 }
 
 Settings &settings() {

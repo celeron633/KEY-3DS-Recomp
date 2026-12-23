@@ -13,7 +13,6 @@ set "KEY3DS_HEADLESS="
 set "KEY3DS_DUMP_FRAMES="
 set "KEY3DS_PRESS="
 set "KEY3DS_WINDOW_SCREENSHOT="
-set "KEY3DS_SCALE=2"
 if "%~1"=="" goto play
 if /i "%~1"=="--check" goto check
 if /i "%~1"=="--stage" goto check

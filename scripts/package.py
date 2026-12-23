@@ -14,7 +14,7 @@ OUTPUT = ROOT / "local/package/KEY-3DS-win64.zip"
 def payload():
     files = {name: BIN / name for name in (
         "KEY-3DS.exe", "modules/be4e.dll", "SDL3.dll",
-        "LICENSE", "SDL3-LICENSE.txt", "THIRD-PARTY.txt",
+        "LICENSE", "SDL3-LICENSE.txt", "IMGUI-LICENSE.txt", "THIRD-PARTY.txt",
     )}
     redist = os.environ.get("VCToolsRedistDir")
     if not redist:

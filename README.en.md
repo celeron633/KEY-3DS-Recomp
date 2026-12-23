@@ -20,7 +20,7 @@ local/dumped/Kirby's Extra Epic Yarn.cci
 
 ### 2. Install the build tools
 
-Install the MSVC x64 tools and Windows SDK from Visual Studio, plus CMake 3.24+, Ninja, Python 3, and the Rust MSVC toolchain with Cargo. The scripts set up SDL3 automatically. The first build needs internet access to fetch dependencies.
+Install the MSVC x64 tools and Windows SDK from Visual Studio, plus CMake 3.24+, Ninja, Python 3, and the Rust MSVC toolchain with Cargo. The scripts set up SDL3 and Dear ImGui automatically. The first build needs internet access to fetch dependencies.
 
 ### 3. Build and launch
 
@@ -49,6 +49,9 @@ Run [scripts/windows/package.cmd](scripts/windows/package.cmd) to create `local/
 | Start / Select | Enter / Backspace |
 | Touch screen | Left-click the bottom screen |
 | Toggle fullscreen | F11 |
+| In-game settings | Esc |
+
+Press Esc to open the menu. Use Q / E to switch tabs, arrows to select and adjust, and Enter to confirm. S saves, D discards pending changes, and Esc saves and closes. Gameplay continues in the background.
 
 Saves are stored in `local/run/play/state/games/00040000001d1e00/save/`. Automated replays use separate save directories.
 

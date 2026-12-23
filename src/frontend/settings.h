@@ -23,13 +23,15 @@ constexpr int PAD_NONE = -1, PAD_LEFT_TRIGGER = 100, PAD_RIGHT_TRIGGER = 101;
 enum Filter : int { FILTER_SHARP = 0, FILTER_SMOOTH = 1, FILTER_NEAREST = 2 };
 
 struct Settings {
+    bool show_fps = false;
+    bool osd_chinese = true;
     // display
     bool single_screen = false, swap_screens = false, picture_in_picture = true;
     bool smart_layout = true; // one screen: arrange by what the game shows (menus, map, battles)
     int minimap_corner = 0;   // adaptive layout's minimap: 0 top right, 1 top left, 2 bottom right, 3 bottom left
     bool widescreen = false, fullscreen = false, vsync = true;
     int filter = FILTER_SHARP;
-    int resolution = 1; // internal resolution of the top screen's 3D, times native (1-4)
+    int resolution = 2; // internal resolution of the top screen's 3D, times native (1-4)
     int hud_size = 80;  // percent: the top screen's dialogue boxes and other 2D HUD
     int camera_zoom = 90; // percent, in widescreen: the 3D scene's size (less shows more of it)
     bool gpu_renderer = true; // draw on the GPU (SDL_GPU); off: the software renderer
@@ -61,7 +63,8 @@ struct Settings {
     Settings() { reset_controls(); }
     void reset_controls();
     void load();
-    void save() const;
+    bool save() const;
+    bool operator==(const Settings &) const = default;
 };
 Settings &settings();
 
