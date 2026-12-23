@@ -256,8 +256,10 @@ struct Gsp : Service {
             break;
         }
         case 0x03: // DisplayTransfer(in, out, in dims, out dims, flags)
-            if (pica::display_transfer(c[1], c[2], c[3], c[4], c[5]) == pica::LcdTarget::Top && fps)
-                record_frame();
+            if (pica::display_transfer(c[1], c[2], c[3], c[4], c[5]) == pica::LcdTarget::Top) {
+                frontend::game_frame();
+                if (fps) record_frame();
+            }
             raise(PPF);
             break;
         case 0x04: // TextureCopy(in, out, size, in line/gap, out line/gap, flags)

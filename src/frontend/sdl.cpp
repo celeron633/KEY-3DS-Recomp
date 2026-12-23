@@ -306,7 +306,8 @@ struct Control {
         }
     }
 } control;
-std::atomic<int> top_frames{0};
+std::atomic<int> top_frames{0}; // VBlank publications drive input scripts and screenshots.
+std::atomic<uint64_t> game_frames{0};
 
 // audio: an SDL stream that resamples the DSP's 32728 Hz output to the device rate
 SDL_AudioStream *audio_stream = nullptr;
@@ -606,6 +607,8 @@ void show_fatal(const char *message) {
 }
 
 } // namespace
+
+void game_frame() { game_frames.fetch_add(1, std::memory_order_relaxed); }
 
 Input input() {
     std::lock_guard lk(input_lock);
@@ -911,7 +914,7 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
     Osd osd(window, renderer);
     bool wait_for_release = false;
     uint64_t fps_since = SDL_GetTicks();
-    int fps_start = top_frames.load();
+    uint64_t fps_start = game_frames.load(std::memory_order_relaxed);
     char fps_label[32] = "FPS --";
 
     uint64_t last_scene = 0;
@@ -1135,7 +1138,7 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
         }
         const uint64_t now = SDL_GetTicks();
         if (now - fps_since >= 1000) {
-            int frames = top_frames.load();
+            uint64_t frames = game_frames.load(std::memory_order_relaxed);
             std::snprintf(fps_label, sizeof fps_label, "FPS %.1f", 1000.0 * (frames - fps_start) / (now - fps_since));
             fps_start = frames;
             fps_since = now;

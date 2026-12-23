@@ -27,6 +27,9 @@ struct Input {
 // latest input; callable from any thread
 Input input();
 
+// One completed top-screen transfer, independent of VBlank publication and FPS logging.
+void game_frame();
+
 // hands a finished frame of one screen (0 top, 1 bottom) to the window: RGBA bytes, row-major,
 // `width` x `height` (larger than 400x240 / 320x240 when enhanced). Any thread.
 void present(int screen, const uint8_t *rgba, int width, int height);

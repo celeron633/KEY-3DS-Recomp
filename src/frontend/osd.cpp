@@ -35,7 +35,7 @@ constexpr Option basic[] = {
     {{"Volume", "音量"}, {"Adjust game volume.", "调整游戏音量。"}, nullptr, &Settings::volume, 0, 100, 5},
     {{"Mute in background", "后台静音"}, {"Mute when this window loses focus.", "切换到其他窗口时自动静音。"}, &Settings::mute_in_background},
     {{"Mono audio", "单声道"}, {"Mix left and right channels.", "将左右声道混合播放。"}, &Settings::mono},
-    {{"Show FPS", "显示帧率"}, {"Count top-screen frames per second.", "每秒统计一次上屏输出的帧数，显示在左上角。"}, &Settings::show_fps},
+    {{"Show FPS", "显示帧率"}, {"Count game frames transferred to the top screen.", "按上屏实际传输次数统计游戏帧率，显示在左上角。"}, &Settings::show_fps},
 };
 constexpr Option graphics[] = {
     {{"Fullscreen", "全屏"}, {"Fill the display. Shortcut: F11.", "切换全屏和窗口模式。快捷键 F11。"}, &Settings::fullscreen},
