@@ -6,6 +6,12 @@
 
 **当前进度**　Windows x64 已在 Vulkan 2× 下从冷启动进入第一关 Patch Castle 普通模式，并验证角色移动。完整通关、退出后重读存档、实际音频输出和 Linux 支持仍待验证。
 
+## 游戏截图
+
+| 标题画面 | 城堡入口 | 第一关 Patch Castle |
+| :---: | :---: | :---: |
+| [![上屏显示游戏标题，下屏显示 Begin 按钮](assets/screenshots/title.png)](assets/screenshots/title.png) | [![卡比与毛线王子在城堡门前对话](assets/screenshots/castle-entrance.png)](assets/screenshots/castle-entrance.png) | [![上屏显示跳跃提示，下屏显示 Treasures 栏](assets/screenshots/patch-castle.png)](assets/screenshots/patch-castle.png) |
+
 ## 快速开始
 
 已有本机构建时，双击 `build/bin/KEY-3DS.exe` 即可试玩。首次构建请按以下步骤操作。

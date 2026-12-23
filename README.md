@@ -6,6 +6,12 @@ A PC port of the US edition of *Kirby's Extra Epic Yarn* for Nintendo 3DS, built
 
 **Current status** — On Windows x64 with Vulkan at 2× internal resolution, a replay from a fresh start reached Patch Castle in Normal Mode and confirmed character movement. A full playthrough, loading saves after restarting, audio playback through speakers, and Linux support remain unverified.
 
+## Screenshots
+
+| Title screen | Castle entrance | Patch Castle |
+| :---: | :---: | :---: |
+| [![Title logo above the Begin button](assets/screenshots/title.png)](assets/screenshots/title.png) | [![Prince Fluff and Kirby at the castle door](assets/screenshots/castle-entrance.png)](assets/screenshots/castle-entrance.png) | [![Jump tutorial above the Treasures panel](assets/screenshots/patch-castle.png)](assets/screenshots/patch-castle.png) |
+
 ## Quick start
 
 If you've already built the game on this PC, double-click `build/bin/KEY-3DS.exe`. For your first build, follow these steps.
