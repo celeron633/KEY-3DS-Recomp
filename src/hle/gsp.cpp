@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -91,17 +92,32 @@ struct Gsp : Service {
             }
     }
 
-    uint32_t frames_rendered = 0; // display transfers to the top screen, for KEY3DS_FPS
+    using Clock = std::chrono::steady_clock;
+    const bool fps = std::getenv("KEY3DS_FPS") != nullptr;
+    Clock::time_point window_start{}, last_frame{};
+    uint32_t frames_rendered = 0, vblanks = 0;
+    std::vector<double> intervals_ms;
+    double fill_ms = 0;
     std::mutex gx_lock;
     bool draining[4] = {};
 
+    void record_frame() {
+        auto now = Clock::now();
+        if (last_frame != Clock::time_point{})
+            intervals_ms.push_back(std::chrono::duration<double, std::milli>(now - last_frame).count());
+        last_frame = now;
+        frames_rendered++;
+    }
+
     void present() {
-        static const bool fps = std::getenv("KEY3DS_FPS") != nullptr;
-        static int vblanks = 0;
-        if (fps && ++vblanks % 300 == 0) { // every ~5 s
+        if (fps && ++vblanks == 300) {
+            auto now = Clock::now();
+            double seconds = std::chrono::duration<double>(now - window_start).count();
+            window_start = now;
             pica::SceneInfo si = pica::scene_info();
-            LOG("scene: top %d draws (%d 3D), bottom %d draws, %zu bottom textures; %d GPU readbacks in 5 s", si.top_draws,
-                si.top_3d_draws, si.bottom_draws, si.bottom_textures.size(), pica::gpu::take_readback_count());
+            LOG("scene: top %d draws (%d 3D), bottom %d draws, %zu bottom textures; %d GPU readbacks in %.3f s",
+                si.top_draws, si.top_3d_draws, si.bottom_draws, si.bottom_textures.size(),
+                pica::gpu::take_readback_count(), seconds);
             if (!frames_rendered && std::getenv("KEY3DS_DIAG")) {
                 kernel::dump_threads();
                 log_cfg::save_recent("recent.log");
@@ -110,12 +126,22 @@ struct Gsp : Service {
             pica::gpu::take_pass_counts(&passes, &flushes);
             LOG("gpu: %.0f render passes and %.0f batches a frame", passes / std::max(1.0, double(frames_rendered)),
                 flushes / std::max(1.0, double(frames_rendered)));
-            LOG("fps: %.1f  (per second: commands %.0f ms [draw setup %.0f, vertices %.0f for %lld], raster %.0f ms, "
-                "transfers %.0f ms)",
-                frames_rendered / 5.0, pica::time_commands.exchange(0) / 5e6, pica::time_setup.exchange(0) / 5e6,
-                pica::time_vertices.exchange(0) / 5e6, (long long)(pica::vertex_count.exchange(0) / 5),
-                pica::time_raster.exchange(0) / 5e6, pica::time_transfer.exchange(0) / 5e6);
-            frames_rendered = 0;
+            const double divisor = seconds * 1e6;
+            LOG("fps: %.2f  (top %u, VBlank %.2f Hz; host ms/s: commands %.2f [setup %.2f, vertices %.2f for %.0f], "
+                "flush %.2f, transfers %.2f, fill %.2f)",
+                frames_rendered / seconds, frames_rendered, vblanks / seconds,
+                pica::time_commands.exchange(0) / divisor, pica::time_setup.exchange(0) / divisor,
+                pica::time_vertices.exchange(0) / divisor, pica::vertex_count.exchange(0) / seconds,
+                pica::time_raster.exchange(0) / divisor, pica::time_transfer.exchange(0) / divisor, fill_ms / seconds);
+            if (!intervals_ms.empty()) {
+                std::sort(intervals_ms.begin(), intervals_ms.end());
+                auto percentile = [&](size_t p) { return intervals_ms[(p * intervals_ms.size() - 1) / 100]; };
+                LOG("top transfer intervals: n=%zu p50 %.2f ms, p95 %.2f ms, p99 %.2f ms, max %.2f ms",
+                    intervals_ms.size(), percentile(50), percentile(95), percentile(99), intervals_ms.back());
+                intervals_ms.clear();
+            }
+            frames_rendered = vblanks = 0;
+            fill_ms = 0;
         }
         static const int widths[2] = {frontend::TOP_WIDTH, frontend::BOTTOM_WIDTH};
         for (int screen = 0; screen < 2; screen++) {
@@ -135,6 +161,7 @@ struct Gsp : Service {
     void start_vblank() {
         if (vblank_started) return;
         vblank_started = true;
+        if (fps) window_start = Clock::now();
         kernel::schedule_periodic(VBLANK_NS, [this] {
             pica::gpu::vblank();
             apply_swaps();
@@ -211,7 +238,8 @@ struct Gsp : Service {
             }
             raise(P3D);
             break;
-        case 0x02: // MemoryFill(start0, value0, end0, start1, value1, end1, control)
+        case 0x02: { // MemoryFill(start0, value0, end0, start1, value1, end1, control)
+            auto start = fps ? Clock::now() : Clock::time_point{};
             LOG_GPU("memory fill %08x-%08x = %08x, %08x-%08x = %08x", c[1], c[3], c[2], c[4], c[6], c[5]);
             memory_fill(c[1], c[2], c[3], c[7] & 0xFFFF);
             memory_fill(c[4], c[5], c[6], c[7] >> 16);
@@ -219,11 +247,14 @@ struct Gsp : Service {
             pica::wide_memory_filled(c[4], c[6]);
             pica::gpu::memory_fill(c[1], c[3], c[2], c[7] & 0xFFFF);
             pica::gpu::memory_fill(c[4], c[6], c[5], c[7] >> 16);
+            if (fps) fill_ms += std::chrono::duration<double, std::milli>(Clock::now() - start).count();
             if (c[1]) raise(PSC0);
             if (c[4]) raise(PSC1);
             break;
+        }
         case 0x03: // DisplayTransfer(in, out, in dims, out dims, flags)
-            if (pica::display_transfer(c[1], c[2], c[3], c[4], c[5]) == pica::LcdTarget::Top) frames_rendered++;
+            if (pica::display_transfer(c[1], c[2], c[3], c[4], c[5]) == pica::LcdTarget::Top && fps)
+                record_frame();
             raise(PPF);
             break;
         case 0x04: // TextureCopy(in, out, size, in line/gap, out line/gap, flags)
