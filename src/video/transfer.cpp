@@ -79,12 +79,13 @@ LcdTarget display_transfer(uint32_t in, uint32_t out, uint32_t in_dims, uint32_t
     LcdTarget target = lcd_target(w, h, flags);
     if (target != LcdTarget::None) scene_frame_done(target);
     auto t0 = std::chrono::steady_clock::now();
-    if (gpu::display_transfer(in, out, in_w, in_h, target == LcdTarget::Top, flags)) return target;
-    gpu::before_cpu_read(in, in_w * in_h * fb_bpp(in_fmt));
-    src = any_ptr(in, in_w * in_h * fb_bpp(in_fmt));
-    wide_display_transfer(in, out, in_w, in_h, out_w, flags);
-    convert_transfer(src, in_w, in_h, dst, out_w, out_h, flags);
-    gpu::invalidate(out, w * h * fb_bpp(out_fmt));
+    if (!gpu::display_transfer(in, out, in_w, in_h, target == LcdTarget::Top, flags)) {
+        gpu::before_cpu_read(in, in_w * in_h * fb_bpp(in_fmt));
+        src = any_ptr(in, in_w * in_h * fb_bpp(in_fmt));
+        wide_display_transfer(in, out, in_w, in_h, out_w, flags);
+        convert_transfer(src, in_w, in_h, dst, out_w, out_h, flags);
+        gpu::invalidate(out, w * h * fb_bpp(out_fmt));
+    }
     time_transfer += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
     return target;
 }
