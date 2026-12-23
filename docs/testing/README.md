@@ -3,8 +3,8 @@
 在 Windows x64 项目根目录使用 PowerShell。自检通过[回放脚本](../../tests/replay/run.ps1)运行，截图和日志位于 `local/run/replay-*/`。
 
 ```powershell
-.\Play.cmd --check   # 600 帧，核对标题和 Begin 按钮
-.\Play.cmd --stage   # 8,300 帧，进入 Patch Castle 并向右移动
+.\tests\replay\run.ps1 -Mode check   # 600 帧，核对标题和 Begin 按钮
+.\tests\replay\run.ps1 -Mode stage   # 8,300 帧，进入 Patch Castle 并向右移动
 ```
 
 脚本检查进程退出码、Vulkan、39,940 个函数、共享字体和末帧文件。还需核对上屏角色位移、场景滚动和下屏 Treasures 栏。回放使用虚拟音频设备，未验证真实音频输出。
@@ -41,7 +41,7 @@ cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build build\host --targe
 ```powershell
 cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build build\host --target check_fallback"
 $env:KEY3DS_INTERPRET_ENTRY='1'
-try { .\Play.cmd --check } finally { Remove-Item Env:KEY3DS_INTERPRET_ENTRY }
+try { .\tests\replay\run.ps1 -Mode check } finally { Remove-Item Env:KEY3DS_INTERPRET_ENTRY }
 ```
 
 [专项测试](../../tests/cpu/fallback.cpp)使用合成指令和模拟函数表。检查普通查表、ARM 与 Thumb 互调、系统调用、寄存器、尾调用、手动设置 LR、日志去重，以及越界、未对齐取指、跨页访问、未定义指令和死循环的退出诊断。第二条检查强制入口 `0x00100000` 使用解释器，要求回放到标题画面，并在回放目录的 `data/arm-misses.tsv` 中看到 `test` 记录。
@@ -50,4 +50,6 @@ try { .\Play.cmd --check } finally { Remove-Item Env:KEY3DS_INTERPRET_ENTRY }
 
 ## 便携包
 
-2026-12-23，在 Windows x64 上执行[一键打包](../build/README.md#一键打包)，ZIP 校验通过。解压到含中文和空格的独立目录，将测试进程的 PATH 限定为 Windows 和 System32，设置 `KEY3DS_INTERPRET_ENTRY=1` 后在解压目录内执行 `.\Play.cmd --check`。验证了包内 DLL 加载、共享字体、回退日志和 600 帧标题画面。尚未在另一台电脑上验证。
+2026-12-23，新版 ZIP 校验通过。在 Windows x64 上将便携包解压到含中文和空格的目录，将 PATH 限定为 Windows 和 System32，从其他工作目录无参数启动 EXE。[便携版](../../local/run/osd-portable/title_0.png)和[本机构建](../../local/run/osd-final/title_0.png)均到达 600 帧标题画面，分别创建了各自的配置。测试使用隐藏窗口和虚拟音频设备。
+
+2026-12-23，在 Windows x64 上执行[一键打包](../build/README.md#一键打包)，ZIP 校验通过。解压到含中文和空格的独立目录，将测试进程的 PATH 限定为 Windows 和 System32，设置 `KEY3DS_INTERPRET_ENTRY=1` 后在解压目录内执行旧版便携包的标题自检。验证了包内 DLL 加载、共享字体、回退日志和 600 帧标题画面。尚未在另一台电脑上验证。

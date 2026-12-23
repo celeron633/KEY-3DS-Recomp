@@ -17,11 +17,19 @@
 
 namespace platform {
 
+static std::filesystem::path play_directory;
+
+void set_play_directory(const std::filesystem::path &path) { play_directory = path; }
+
 std::filesystem::path data_dir() {
     static std::filesystem::path dir = [] {
         if (const char *dir = std::getenv("KEY3DS_HOME"); dir && *dir) {
             std::filesystem::create_directories(dir);
             return std::filesystem::path(dir);
+        }
+        if (!play_directory.empty()) {
+            std::filesystem::create_directories(play_directory);
+            return play_directory;
         }
         std::filesystem::path base;
         auto env = [](const char *name) -> const char * {
@@ -47,8 +55,8 @@ std::filesystem::path data_dir() {
 std::filesystem::path state_dir() {
     static std::filesystem::path dir = [] {
         const char *v = std::getenv("KEY3DS_STATE_DIR");
-        if (!v || !*v) return data_dir();
-        std::filesystem::path d = v;
+        if ((!v || !*v) && play_directory.empty()) return data_dir();
+        std::filesystem::path d = v && *v ? std::filesystem::path(v) : data_dir() / "state";
         std::filesystem::create_directories(d);
         return d;
     }();

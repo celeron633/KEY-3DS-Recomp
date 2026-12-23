@@ -4,6 +4,8 @@
 #include <filesystem>
 
 namespace platform {
+// Select the data and state directories for a no-argument launch before first use.
+void set_play_directory(const std::filesystem::path &path);
 // per-user folder for saves and settings (created on first use):
 // Linux $XDG_DATA_HOME/key-3ds-recomp or ~/.local/share/key-3ds-recomp,
 // macOS ~/Library/Application Support/key-3ds-recomp, Windows %APPDATA%\key-3ds-recomp

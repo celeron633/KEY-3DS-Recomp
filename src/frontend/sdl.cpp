@@ -45,9 +45,9 @@ bool frame_dirty[2] = {false, false};
 std::mutex input_lock;
 Input current_input;
 
-void (*game_start)(const char *dump);
+GameStart game_start;
 std::string gpu_description; // the GPU in use, for diagnostics
-std::string game_path;
+std::filesystem::path game_path;
 
 // KEY3DS_DUMP_FRAMES=<dir>[:every]: saves screens as PNG (for headless testing)
 struct FrameDump {
@@ -500,7 +500,7 @@ struct Layout {
 };
 
 int SDLCALL game_thread(void *) {
-    game_start(game_path.c_str());
+    game_start(game_path);
     return 0;
 }
 
@@ -664,7 +664,7 @@ void present_gpu(int screen, SDL_GPUTexture *texture, int width, int height) {
     if (screen == 0) frame_ready.notify_one();
 }
 
-void run(void (*start)(const char *dump), const char *cli_dump) {
+void run(GameStart start, const char *cli_dump) {
     game_start = start;
     // SDL's internal checks (on in some distributions' builds of SDL) go to the log instead of
     // stopping everything with a dialog: the window's renderer trips one for a frame whenever the
@@ -690,11 +690,31 @@ void run(void (*start)(const char *dump), const char *cli_dump) {
         start(cli_dump);
         std::_Exit(0);
     }
-    s.load();
-    if (cli_dump) {
+    if (!cli_dump) {
+        // Resolve both layouts from the executable, independent of the shell's working directory.
+        const char *base = SDL_GetBasePath();
+        if (!base) fatal("Cannot locate KEY-3DS.exe: %s", SDL_GetError());
+        const auto bin = std::filesystem::u8path(base);
+        const auto root = (bin / "../..").lexically_normal();
+        const bool development = !std::filesystem::exists(bin / "game.cci") &&
+                                 std::filesystem::is_regular_file(root / "src/game/be4e.cpp");
+        platform::set_play_directory(development ? root / "local/run/play" : bin / "data");
+        const char *default_rom = development ? "../../local/dumped/Kirby's Extra Epic Yarn.cci" : "game.cci";
+        s.rom = default_rom;
+        s.load();
+        if (s.rom.empty()) s.rom = default_rom;
+        game_path = (bin / std::filesystem::u8path(s.rom)).lexically_normal();
         std::error_code ec;
-        auto absolute = std::filesystem::absolute(cli_dump, ec);
-        game_path = ec ? cli_dump : absolute.string();
+        if (!std::filesystem::is_regular_file(game_path, ec)) {
+            if (!std::getenv("KEY3DS_HIDDEN")) fatal_hook = show_fatal;
+            fatal("Missing BE4E cartridge: %s\nSet rom= in %s.", game_path.u8string().c_str(),
+                  (platform::data_dir() / "settings.ini").u8string().c_str());
+        }
+    } else {
+        s.load();
+        std::error_code ec;
+        game_path = std::filesystem::absolute(cli_dump, ec);
+        if (ec) game_path = cli_dump;
     }
 
     Layout layout;

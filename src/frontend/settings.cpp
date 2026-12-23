@@ -102,13 +102,18 @@ int pad_from_id(const std::string &s) {
 
 void Settings::load() {
     std::ifstream f(file());
+    if (!f) {
+        if (!std::filesystem::exists(file())) save();
+        return;
+    }
     std::string line;
     while (std::getline(f, line)) {
         auto eq = line.find('=');
         if (eq == std::string::npos) continue;
         std::string k = line.substr(0, eq), v = line.substr(eq + 1);
         bool b = v == "1";
-        if (k == "show_fps") show_fps = b;
+        if (k == "rom") rom = v;
+        else if (k == "show_fps") show_fps = b;
         else if (k == "osd_chinese") osd_chinese = b;
         else if (k.rfind("layout.", 0) == 0) layouts[k.substr(7)] = v;
         else if (k == "single_screen") single_screen = b;
@@ -151,7 +156,8 @@ bool Settings::save() const {
     temp += "." + std::to_string(SDL_GetCurrentThreadID()) + ".tmp";
     std::ofstream f(temp);
     if (!f) return false;
-    f << "show_fps=" << show_fps << "\n"
+    f << "rom=" << rom << "\n"
+      << "show_fps=" << show_fps << "\n"
       << "osd_chinese=" << osd_chinese << "\n"
       << "single_screen=" << single_screen << "\n"
       << "swap_screens=" << swap_screens << "\n"

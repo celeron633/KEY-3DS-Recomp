@@ -26,11 +26,12 @@ static std::filesystem::path module_path(const std::string &binary) {
 #else
     const char *ext = ".so";
 #endif
-    return std::filesystem::path(SDL_GetBasePath()) / "modules" / (binary + ext);
+    return std::filesystem::u8path(SDL_GetBasePath()) / "modules" / (binary + ext);
 }
 
 bool load_module(const std::string &binary, std::string *why) {
-    std::string path = module_path(binary).string();
+    auto utf8 = module_path(binary).u8string();
+    std::string path(utf8.begin(), utf8.end());
     SDL_SharedObject *so = SDL_LoadObject(path.c_str());
     if (!so) {
         *why = "Couldn't load " + path + ": " + SDL_GetError();

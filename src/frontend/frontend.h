@@ -1,6 +1,7 @@
 #pragma once
 // Host side: the SDL3 window showing both screens, and keyboard/controller/mouse input.
 #include <cstdint>
+#include <filesystem>
 
 struct SDL_GPUTexture;
 
@@ -37,6 +38,7 @@ void present_gpu(int screen, SDL_GPUTexture *texture, int width, int height);
 void play_audio(const int16_t *samples, int frames);
 
 // Runs the supplied game on the SDL game thread, or here in headless mode.
-[[noreturn]] void run(void (*start)(const char *dump), const char *cli_dump);
+using GameStart = void (*)(const std::filesystem::path &dump);
+[[noreturn]] void run(GameStart start, const char *cli_dump);
 
 } // namespace frontend

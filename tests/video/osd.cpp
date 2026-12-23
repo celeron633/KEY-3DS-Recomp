@@ -62,6 +62,7 @@ int main(int argc, char **argv) {
             }
         };
         Settings &s = settings();
+        s.rom = "dump path/game.cci";
         check(s.save(), "initial settings");
         key(SDL_SCANCODE_ESCAPE);
         check(menu.visible(), "open");

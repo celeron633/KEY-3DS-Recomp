@@ -8,7 +8,7 @@ A PC port of the US edition of *Kirby's Extra Epic Yarn* for Nintendo 3DS, built
 
 ## Quick start
 
-If you've already built the game on this PC, double-click [Play.cmd](Play.cmd). For your first build, follow these steps.
+If you've already built the game on this PC, double-click `build/bin/KEY-3DS.exe`. For your first build, follow these steps.
 
 ### 1. Prepare your cartridge dump
 
@@ -30,14 +30,14 @@ Open PowerShell in the project root and run the commands below in order.
 .\scripts\windows\generate.cmd       # Extract the program and generate C code
 .\scripts\windows\build-module.cmd   # Build the game module, be4e.dll
 .\scripts\windows\build.cmd          # Build the runtime, KEY-3DS.exe
-.\Play.cmd
+.\build\bin\KEY-3DS.exe
 ```
 
 Keep the dump in place after building. The runtime reads game assets from it each time you play. This repository contains no cartridge dump, generated game code, or game DLL.
 
 ### 4. Build a portable ZIP
 
-Run [scripts/windows/package.cmd](scripts/windows/package.cmd) to create `build/package/KEY-3DS-win64.zip`. Extract the entire archive and double-click `Play.cmd`. The ZIP includes your personal cartridge dump and game module. Keep it private. Existing saves and settings stay on the build machine.
+Run [scripts/windows/package.cmd](scripts/windows/package.cmd) to create `build/package/KEY-3DS-win64.zip`. Extract the entire archive and double-click `KEY-3DS.exe`. The ZIP includes your personal cartridge dump and game module. Keep it private. Existing saves and settings stay on the build machine.
 
 ## Default controls
 
@@ -53,11 +53,13 @@ Run [scripts/windows/package.cmd](scripts/windows/package.cmd) to create `build/
 
 Press Esc to open the menu. Use Q / E to switch tabs, arrows to select and adjust, and Enter to confirm. S saves, D discards pending changes, and Esc saves and closes. Gameplay continues in the background.
 
+Launching the EXE directly creates `local/run/play/settings.ini` on first use. Internal resolution defaults to 2×. Set `rom=` to an absolute path or a path relative to the EXE. [Play.cmd](Play.cmd) is an optional shortcut. Playing requires no PowerShell scripts.
+
 Saves are stored in `local/run/play/state/games/00040000001d1e00/save/`. Automated replays use separate save directories.
 
 ## Testing and development
 
-From the project root, run `.\Play.cmd --check` for a 600-frame title screen check or `.\Play.cmd --stage` for an 8,300-frame replay through the start of the first stage. Logs and screenshots are saved under `local/run/replay-*/`.
+From the project root, run `.\tests\replay\run.ps1 -Mode check` for a 600-frame title screen check or `.\tests\replay\run.ps1 -Mode stage` for an 8,300-frame replay through the start of the first stage. Logs and screenshots are saved under `local/run/replay-*/`.
 
 When a function entry is missing from the native module, the host falls back to the ARM11 interpreter. During normal play, the first miss creates `local/run/play/arm-misses.tsv` with the address, instruction set, and link register.
 

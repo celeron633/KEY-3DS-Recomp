@@ -24,7 +24,6 @@ def payload():
         raise SystemExit(f"Expected one x64 MSVC CRT directory in {redist}")
     for name in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
         files[name] = crt[0] / name
-    files["Play.cmd"] = PORTABLE / "Play.cmd"
     files["README.txt"] = PORTABLE / "README.txt"
     files["game.cci"] = ROM
     for path in files.values():
@@ -52,7 +51,7 @@ def main():
                 raise SystemExit(f"ZIP validation failed: {bad}")
         archive.replace(OUTPUT)
     print(f"Ready: {OUTPUT} ({OUTPUT.stat().st_size:,} bytes)")
-    print("Extract the whole ZIP, then run KEY-3DS/Play.cmd. For personal use only.")
+    print("Extract the whole ZIP, then run KEY-3DS/KEY-3DS.exe. For personal use only.")
 
 
 if __name__ == "__main__":

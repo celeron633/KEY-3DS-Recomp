@@ -23,6 +23,7 @@ constexpr int PAD_NONE = -1, PAD_LEFT_TRIGGER = 100, PAD_RIGHT_TRIGGER = 101;
 enum Filter : int { FILTER_SHARP = 0, FILTER_SMOOTH = 1, FILTER_NEAREST = 2 };
 
 struct Settings {
+    std::string rom; // optional path relative to the executable
     bool show_fps = false;
     bool osd_chinese = true;
     // display

@@ -8,7 +8,7 @@
 
 ## 快速开始
 
-已有本机构建时，双击 [Play.cmd](Play.cmd) 即可试玩。首次构建请按以下步骤操作。
+已有本机构建时，双击 `build/bin/KEY-3DS.exe` 即可试玩。首次构建请按以下步骤操作。
 
 ### 1. 准备卡带镜像
 
@@ -30,14 +30,14 @@ local/dumped/Kirby's Extra Epic Yarn.cci
 .\scripts\windows\generate.cmd       # 提取程序并生成 C 代码
 .\scripts\windows\build-module.cmd   # 编译游戏模块 be4e.dll
 .\scripts\windows\build.cmd          # 编译运行时 KEY-3DS.exe
-.\Play.cmd
+.\build\bin\KEY-3DS.exe
 ```
 
 启动时仍需读取镜像中的游戏资源，请保留原文件。仓库不包含卡带镜像、生成的游戏代码或游戏 DLL。
 
 ### 4. 打包便携版
 
-运行 [scripts/windows/package.cmd](scripts/windows/package.cmd) 可生成 `build/package/KEY-3DS-win64.zip`。完整解压后双击包内的 `Play.cmd`。ZIP 包含个人卡带镜像和游戏模块，仅供本人使用。已有存档和设置不会打包。详见[打包说明](docs/build/README.md#一键打包)。
+运行 [scripts/windows/package.cmd](scripts/windows/package.cmd) 可生成 `build/package/KEY-3DS-win64.zip`。完整解压后双击包内的 `KEY-3DS.exe`。ZIP 包含个人卡带镜像和游戏模块，仅供本人使用。已有存档和设置不会打包。详见[打包说明](docs/build/README.md#一键打包)。
 
 ## 默认操作
 
@@ -53,11 +53,13 @@ local/dumped/Kirby's Extra Epic Yarn.cci
 
 按 Esc 打开菜单，Q / E 翻页，方向键选择和调整，Enter 确认。S 保存，D 放弃未保存的修改，Esc 保存并关闭。菜单打开时游戏继续运行。可在「基本」页开启帧率显示。
 
+首次直接启动会创建 `local/run/play/settings.ini`。默认内部分辨率为 2×。`rom=` 支持绝对路径或相对 EXE 的路径。启动无需 PowerShell，根目录的 [Play.cmd](Play.cmd) 仅转发给 EXE。
+
 试玩存档位于 `local/run/play/state/games/00040000001d1e00/save/`。自动回放使用独立的存档目录。
 
 ## 自检与开发
 
-在项目根目录运行 `.\Play.cmd --check` 可检查标题画面（600 帧），运行 `.\Play.cmd --stage` 可回放至第一关（8,300 帧）。日志和截图保存在 `local/run/replay-*/`。
+在项目根目录运行 `.\tests\replay\run.ps1 -Mode check` 可检查标题画面（600 帧），运行 `.\tests\replay\run.ps1 -Mode stage` 可回放至第一关（8,300 帧）。日志和截图保存在 `local/run/replay-*/`。
 
 游戏运行时查不到已重编译的函数入口，会自动使用 [ARM11 解释器](docs/architecture/README.md#arm-和-thumb-回退)。正常试玩时，首次遇到遗漏会创建 `local/run/play/arm-misses.tsv`，记录地址、指令集和返回位置。
 

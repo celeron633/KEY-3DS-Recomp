@@ -22,15 +22,17 @@
 .\scripts\windows\package.cmd
 ```
 
-脚本会在缺少 `lookup.c` 时生成游戏代码，增量构建模块和宿主，执行解释器测试。随后[打包程序](../../scripts/package.py)将程序、游戏模块、SDL3、VC++ x64 运行库、卡带镜像、启动脚本、说明和许可放入 `build/package/KEY-3DS-win64.zip`。校验 ZIP 内容后才替换旧包。包内包含个人卡带镜像和生成的游戏代码，请仅供自己使用。
+脚本会在缺少 `lookup.c` 时生成游戏代码，增量构建模块和宿主，执行解释器测试。随后[打包程序](../../scripts/package.py)将程序、游戏模块、SDL3、VC++ x64 运行库、卡带镜像、说明和许可放入 `build/package/KEY-3DS-win64.zip`。校验 ZIP 内容后才替换旧包。包内包含个人卡带镜像和生成的游戏代码，请仅供自己使用。
 
-完整解压到可写目录，双击 `KEY-3DS/Play.cmd`。目标电脑需要 Windows x64 和支持 Vulkan 的显卡驱动。存档位于包内 `data/state/`，回退日志位于 `data/arm-misses.tsv`。脚本不会打包原有存档和设置，更新前请备份解压目录中的 `data/`。在解压后的 `KEY-3DS/` 下运行 `.\Play.cmd --check` 使用独立的 `check/` 目录，并在 600 帧后写出 `title_0.png`。
+完整解压到可写目录，双击 `KEY-3DS/KEY-3DS.exe`。目标电脑需要 Windows x64 和支持 Vulkan 的显卡驱动。存档位于包内 `data/state/`，回退日志位于 `data/arm-misses.tsv`。脚本不会打包原有存档和设置，更新前请备份解压目录中的 `data/`。便携版默认读取 EXE 同目录的 `game.cci` 和 `data/settings.ini`。
 
 ## 试玩
 
-双击 [Play.cmd](../../Play.cmd)。方向键移动，WASD 控制摇杆，K / J / I / U 对应 A / B / X / Y，Q / E 对应 L / R。Enter 开始，Backspace 选择，鼠标点击下屏，F11 切换全屏。
+双击 `build/bin/KEY-3DS.exe`，或运行根目录的 [Play.cmd](../../Play.cmd)。两种入口都无需 PowerShell。方向键移动，WASD 控制摇杆，K / J / I / U 对应 A / B / X / Y，Q / E 对应 L / R。Enter 开始，Backspace 选择，鼠标点击下屏，F11 切换全屏。
 
 Esc 打开设置。用鼠标或 Q / E 切换基本、图形、双屏、按键四页。方向键选择和调整，Enter 确认，S 保存，D 放弃未保存的更改，Esc 保存并关闭。绑定时 Esc 取消，Del 清除选中的绑定，R 恢复默认按键。菜单打开时游戏继续运行，菜单输入不会传给游戏。
+
+首次直接运行会在 `local/run/play/settings.ini` 写入配置。修改文件前先关闭游戏。`rom=` 使用 UTF-8 路径，可写绝对路径或相对 EXE 的路径。`resolution=2` 表示两倍内部分辨率，可选 1 至 4。`show_fps=1` 开启上屏帧率显示。仍可通过 `KEY-3DS.exe --play <镜像路径>` 指定镜像，保留命令行的用户目录和环境变量覆盖行为。
 
 存档位于 `local/run/play/state/games/00040000001d1e00/save/`。[自动回放](../testing/README.md)使用独立目录。
 

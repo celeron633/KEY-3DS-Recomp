@@ -12,7 +12,9 @@
 #include <cstring>
 #include <cstdlib>
 
-#ifndef _WIN32
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <dlfcn.h>
 #include <execinfo.h>
 #include <sys/time.h>
@@ -30,7 +32,7 @@ namespace {
 GameImage game;
 
 // Validate the base title before loading any native game code.
-void game_main(const char *dump_path) {
+void game_main(const std::filesystem::path &dump_path) {
     open_dump(dump_path);
     be4e::validate();
     mem::init();
@@ -151,7 +153,8 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--play") == 0) continue;
         if (std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0) {
-            std::printf("KEY-3DS - %s (USA)\nUsage: %s [--play] <BE4E.cci>\n"
+            std::printf("KEY-3DS - %s (USA)\nUsage: %s [--play] [BE4E.cci]\n"
+                        "Without a path, use rom in settings.ini or the default cartridge. Esc opens settings.\n"
                         "GPL-3.0-only. See LICENSE and THIRD-PARTY.txt.\n", be4e::title, argv[0]);
             return 0;
         }
@@ -161,6 +164,11 @@ int main(int argc, char **argv) {
         }
         dump = argv[i];
     }
-    if (!dump) return 2;
+#ifdef _WIN32
+    // Explorer allocates a private console. Keep an existing terminal and redirected test output.
+    DWORD processes[2];
+    if (!dump && !std::getenv("KEY3DS_HIDDEN") && GetConsoleProcessList(processes, 2) == 1)
+        FreeConsole();
+#endif
     frontend::run(game_main, dump);
 }
