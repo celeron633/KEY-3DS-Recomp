@@ -40,6 +40,8 @@ Esc 打开设置。用鼠标或 Q / E 切换基本、图形、双屏、按键四
 
 存档位于 `build/bin/data/state/games/00040000001d1e00/save/`。[自动回放](../testing/README.md)使用独立目录。
 
+听到音乐跳段时，按 F12 保存近期[音频日志](../testing/README.md#排查偶发的音乐跳段)和截图。抓取文件保存在 EXE 旁的 `captures/`，与启动时的工作目录无关。
+
 ## 配置文件
 
 本机构建直接启动时读取 `build/bin/data/settings.json`。如果文件不存在，程序会使用默认值创建 JSON。修改配置前请关闭游戏，保存时使用 UTF-8。

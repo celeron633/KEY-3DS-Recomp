@@ -3,13 +3,16 @@
 #include "recomp.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdarg>
-#include <mutex>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <mutex>
 #include <thread>
+#include <vector>
 
 namespace log_cfg {
 bool svc = false;
@@ -25,10 +28,18 @@ char (*lines)[LINE];
 size_t next_line = 0;
 std::mutex recent_lock;
 const auto start = std::chrono::steady_clock::now();
+using AudioLine = std::array<char, 160>;
+std::array<AudioLine, 8192> audio_lines;
+size_t next_audio = 0;
+std::mutex audio_mutex;
+
+double elapsed() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+}
 } // namespace
 
 void remember(const char *fmt, ...) {
-    double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    double s = elapsed();
     std::lock_guard lk(recent_lock);
     char *line = lines[next_line++ % RECENT_LINES];
     int n = std::snprintf(line, LINE, "%9.3f ", s);
@@ -36,6 +47,39 @@ void remember(const char *fmt, ...) {
     va_start(args, fmt);
     std::vsnprintf(line + n, LINE - size_t(n), fmt, args);
     va_end(args);
+}
+
+void audio_event(const char *fmt, ...) {
+    if (!recent && !dsp) return;
+    AudioLine line{};
+    int n = std::snprintf(line.data(), line.size(), "%9.3f ", elapsed());
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(line.data() + n, line.size() - n, fmt, args);
+    va_end(args);
+    if (recent) {
+        std::lock_guard lk(audio_mutex);
+        audio_lines[next_audio++ % audio_lines.size()] = line;
+    }
+    LOG_DSP("%s", line.data());
+}
+
+bool save_audio(const std::filesystem::path &path) {
+    if (!recent) return false;
+    // Never hold the audio history lock during file I/O.
+    std::vector<AudioLine> snapshot;
+    snapshot.reserve(audio_lines.size());
+    size_t first;
+    {
+        std::lock_guard lk(audio_mutex);
+        first = next_audio - std::min(next_audio, audio_lines.size());
+        for (size_t i = first; i < next_audio; ++i) snapshot.push_back(audio_lines[i % audio_lines.size()]);
+    }
+    std::ofstream file(path);
+    file << "# seconds since start; earlier events omitted=" << first << '\n';
+    for (const auto &line : snapshot) file << line.data() << '\n';
+    file.close();
+    return file.good();
 }
 
 std::FILE *open_text(const std::filesystem::path &path) {
@@ -50,9 +94,28 @@ void save_recent(const std::filesystem::path &path) {
     if (!recent) return;
     std::FILE *f = open_text(path);
     if (!f) return;
-    std::lock_guard lk(recent_lock);
-    size_t n = std::min(next_line, RECENT_LINES);
-    for (size_t i = next_line - n; i < next_line; i++) std::fprintf(f, "%s\n", lines[i % RECENT_LINES]);
+    // A guest SVC can log while holding the kernel lock. Don't stall the DSP timer
+    // behind the whole file write when F12 captures a full history.
+    size_t end;
+    {
+        std::lock_guard lk(recent_lock);
+        end = next_line;
+    }
+    char batch[512][LINE];
+    for (size_t i = end - std::min(end, RECENT_LINES); i < end;) {
+        size_t count;
+        {
+            std::lock_guard lk(recent_lock);
+            // Skip entries that wrapped while the previous batch was written.
+            i = std::max(i, next_line - std::min(next_line, RECENT_LINES));
+            if (i >= end) break;
+            size_t offset = i % RECENT_LINES;
+            count = std::min({std::size(batch), end - i, RECENT_LINES - offset});
+            std::memcpy(batch, lines + offset, count * LINE);
+        }
+        for (size_t j = 0; j < count; ++j) std::fprintf(f, "%s\n", batch[j]);
+        i += count;
+    }
     std::fclose(f);
 }
 

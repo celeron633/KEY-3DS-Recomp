@@ -44,14 +44,19 @@ struct Dsp : Service {
         clock_started = true;
         kernel::schedule_periodic(FRAME_NS, [this] {
             if (running) {
-                if (log_cfg::dsp) { // audio clock jitter: the longest gap between frames, per second
+                if (log_cfg::recent || log_cfg::dsp) {
                     static auto last = std::chrono::steady_clock::now();
                     static double worst = 0;
                     static int n = 0;
                     auto now = std::chrono::steady_clock::now();
-                    worst = std::max(worst, std::chrono::duration<double, std::milli>(now - last).count());
+                    double gap = std::chrono::duration<double, std::milli>(now - last).count();
+                    if (gap >= 20) log_cfg::audio_event("dsp gap_ms=%.1f", gap);
+                    worst = std::max(worst, gap);
                     last = now;
-                    if (++n % 200 == 0) LOG_DSP("longest gap between audio frames: %.1f ms", worst), worst = 0;
+                    if (++n % 200 == 0) {
+                        log_cfg::audio_event("dsp ticks=%d max_gap_ms=%.1f", n, worst);
+                        worst = 0;
+                    }
                 }
                 audio::tick();
                 signal(2, PIPE_AUDIO); // "pipe" interrupt on the audio pipe each frame
@@ -62,6 +67,8 @@ struct Dsp : Service {
     void write_audio_pipe(uint32_t src, uint32_t size) {
         // the first byte is a state change: 0 initialize, 1 shutdown, 2 wakeup, 3 sleep
         uint8_t state = size ? mem::ptr(src)[0] : 0xFF;
+        static const char *states[] = {"init", "shutdown", "wake", "sleep"};
+        if (state < 4) log_cfg::audio_event("dsp %s", states[state]);
         if (state == 0 || state == 2) {
             auto &pipe = pipes[PIPE_AUDIO];
             pipe.clear();

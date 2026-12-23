@@ -5,7 +5,7 @@
 - `src/` 存放 C++20 宿主代码，入口为 `src/app/main.cpp`。`frontend/` 负责窗口和输入，`video/` 负责渲染，`hle/` 实现系统服务。
 - `include/` 定义宿主和游戏模块共用的 ABI。`module/` 将生成的 C17 代码编译并链接为 `be4e.dll`。修改 ABI 后需同时重建宿主和模块。
 - `tools/ctrx/` 提取卡带数据，`tools/recomp/` 负责静态重编译。调整代码生成逻辑时，修改重编译器并重新生成 `build/game/` 下的文件。
-- `local/` 仅用于分析数据和参考仓库。构建、代码生成、测试和日志均不得依赖或写入该目录。构建产物放在 `build/`，本机试玩设置和存档放在 `build/bin/data/`，截图与诊断日志放在 `build/bin/captures/`。两个目录均不提交到 Git。修改文档时遵循 [docs/AGENTS.md](docs/AGENTS.md)。
+- `local/` 仅用于分析数据和参考仓库。构建、代码生成、测试和日志均不得依赖或写入该目录。构建产物放在 `build/`，本机试玩设置和存档放在 `build/bin/data/`，截图与音频日志放在 `build/bin/captures/`。两个目录均不提交到 Git。修改文档时遵循 [docs/AGENTS.md](docs/AGENTS.md)。
 
 ## 构建与运行
 

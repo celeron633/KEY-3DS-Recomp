@@ -16,6 +16,21 @@ python tests/replay/run.py stage
 
 2026-12-23，Windows x64、RTX 3060、Vulkan 2× 两项均通过。[标题](../../build/run/replay-20261223-140301-757/frames/scene_0.png) · [关卡起点](../../build/run/replay-20261223-140245-368/frames/scene_76.png) · [向右移动后](../../build/run/replay-20261223-140245-368/frames/scene_82.png) · [日志](../../build/run/replay-20261223-140245-368/boot.log)
 
+## 排查偶发的音乐跳段
+
+Windows x64 本机构建可直接双击 EXE 试玩。听到异常后，在游戏画面按一次 F12，看到保存提示后记下文件名。程序将最近 8,192 条音频事件写入 `build/bin/captures/*_audio.txt`，同名前缀的 PNG 用于定位场景。正常关窗不会保存音频日志，请在退出前按 F12。本机构建和便携版都以 EXE 所在目录为准，切换工作目录、指定镜像或设置 `KEY3DS_HOME` 不改变 `captures/` 的位置。Shift+F12 连拍也写入此目录。设置了 `KEY3DS_NO_RECENT` 时不保留记录。
+
+日志首列是启动后的秒数，与同次捕获的 `*_recent.txt` 共用时间基准。先看 `capture` 前几秒的事件。
+
+- `v0` 至 `v23` 是音源编号。对照同一路的 `enqueue`（入队）、`play`（取出播放）、`loop`（循环）和 `end`（队列耗尽）。`config` 记录游戏发出的重置、清队和启停等指令，以及变更前的播放位置。短音效结束、音频块从位置 0 开始都可能正常。
+- 流式音乐会复用内存地址。用同一次运行中 `play` 的 `pcm` 值比较解码后的音频块，再结合 `pos`、`len` 和播放时间判断是否重复。日志只存摘要，不含音频样本。
+- `romfs` 记录每次请求 16 KiB 或耗时至少 2 毫秒的镜像读取，可能包含其他资源。若两路音乐同时出现 `clear=1`，可检查之前的 `read_ms` 和随后读取的偏移是否连续。
+- `dsp gap_ms` 表示相邻混音帧间隔达到 20 毫秒。`output underrun` 表示 SDL 队列已空，需要重新缓冲，`output drop` 表示队列超过上限，宿主丢弃了这批混音样本。这些事件影响整路输出。
+
+双击无参数启动时会关闭独立控制台。在项目根目录已有的 CMD 中运行 `python Play.py` 可查看控制台输出。需要逐条查看 DSP 参数时，先运行 `set RECOMP_TRACE=dsp`，结束后用 `set RECOMP_TRACE=` 关闭。详细跟踪输出量大，可能影响时序。
+
+2026-12-23，Windows x64 路径检查通过。从其他工作目录启动位于含中文和空格路径下的 EXE，通过回放控制命令 `capture` 触发 F12 的保存流程。确认 PNG、场景、绘制、线程、近期调用和音频记录都在 EXE 旁的 `captures/`。
+
 ## 无镜像检查
 
 在 Windows x64 项目根目录运行以下命令，构建宿主并执行 `check_fallback`、`check_texture` 和 `check_osd`。

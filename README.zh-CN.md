@@ -59,7 +59,7 @@ python scripts/build.py package --rom "D:/Games/BE4E.3ds"
 
 首次直接启动会创建 `build/bin/data/settings.json`，内部分辨率默认为 2×。默认使用构建时传入的镜像。[配置文件](docs/build/README.md#配置文件)中的 `game.rom` 优先级更高，支持绝对路径或相对 EXE 的路径。若旧配置仍指向原镜像，清空该值即可跟随构建路径。
 
-试玩存档位于 `build/bin/data/state/games/00040000001d1e00/save/`。自动回放使用独立的存档目录。
+试玩存档位于 `build/bin/data/state/games/00040000001d1e00/save/`。自动回放使用独立的存档目录。按 F12 会将截图和近期音频日志保存到 EXE 旁的 `captures/`。
 
 ## 自检与开发
 

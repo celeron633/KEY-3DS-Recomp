@@ -23,6 +23,14 @@ void remember(const char *fmt, ...)
     ;
 std::FILE *open_text(const std::filesystem::path &path);
 void save_recent(const std::filesystem::path &path);
+
+// Separate history so a burst of system calls cannot evict audio events.
+void audio_event(const char *fmt, ...)
+#if defined(__GNUC__)
+    __attribute__((format(printf, 1, 2)))
+#endif
+    ;
+bool save_audio(const std::filesystem::path &path);
 }
 
 #define LOG_SVC(...) \

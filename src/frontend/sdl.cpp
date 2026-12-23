@@ -194,7 +194,7 @@ struct InputScript {
 // KEY3DS_CONTROL=<dir>: input driven step by step from outside, for unattended play. Lines appended to
 // <dir>/cmd run in order: "hold <buttons> <frames>" (buttons joined by +: a b x y l r start select
 // up down left right, cup cdown cleft cright), "tap <x> <y> <frames>" (bottom screen), "wait <frames>",
-// "shot <name>" (the window, as <dir>/<name>.png) and "log <text>" (a marker in the log).
+// "shot <name>" (the window, as <dir>/<name>.png), "capture" (F12) and "log <text>" (a marker in the log).
 // <dir>/status says how many lines are done.
 struct Control {
     std::filesystem::path dir;
@@ -241,7 +241,7 @@ struct Control {
     }
 
     // render thread, each window frame: reads new commands, advances them, takes a due screenshot
-    void tick(int frame, SDL_Renderer *renderer) {
+    void tick(int frame, SDL_Renderer *renderer, bool &capture_requested) {
         if (std::ifstream f{dir / "cmd", std::ios::binary}) {
             f.seekg(0, std::ios::end);
             size_t size = size_t(f.tellg());
@@ -284,6 +284,8 @@ struct Control {
                 until = frame + c;
             } else if (w == "wait" && std::sscanf(line.c_str(), "%*s %d", &a) == 1) {
                 until = frame + a;
+            } else if (w == "capture") {
+                capture_requested = true;
             } else if (w == "log") {
                 LOG("control: %s", line.c_str() + std::min<size_t>(line.size(), 4));
             } else if (w == "shot" && std::sscanf(line.c_str(), "%*s %63s", arg) == 1) {
@@ -316,6 +318,8 @@ int max_queued_bytes = AUDIO_RATE * 3 / 20 * 4;
 bool audio_mono = false;
 bool audio_playing = false;
 std::mutex audio_lock;
+
+double queued_ms(int bytes) { return 1000.0 * bytes / (4 * AUDIO_RATE); }
 
 // KEY3DS_DUMP_AUDIO=<file.wav>: also writes everything played to a WAV file
 struct WavDump {
@@ -364,9 +368,12 @@ void open_audio() {
     SDL_AudioSpec spec = {SDL_AUDIO_S16, 2, AUDIO_RATE};
     audio_stream = SDL_OpenAudioDeviceStream(device, &spec, nullptr, nullptr);
     if (!audio_stream) {
+        log_cfg::audio_event("output open_failed %s", SDL_GetError());
         LOG("no audio output (%s)", SDL_GetError());
         return;
     }
+    log_cfg::audio_event("output driver=%s rate=%d start_ms=%.1f max_ms=%.1f", SDL_GetCurrentAudioDriver(),
+                         AUDIO_RATE, queued_ms(start_queued_bytes), queued_ms(max_queued_bytes));
 }
 
 // Screen layout from the settings: both screens stacked like the console, or one large
@@ -614,7 +621,11 @@ void play_audio(const int16_t *samples, int frames) {
     if (!audio_stream) return;
     std::lock_guard lk(audio_lock);
     int queued = SDL_GetAudioStreamQueued(audio_stream);
-    if (queued > max_queued_bytes) return;
+    if (queued < 0) log_cfg::audio_event("output query_failed %s", SDL_GetError());
+    if (queued > max_queued_bytes) {
+        log_cfg::audio_event("output drop queued_ms=%.1f samples=%d top=%d", queued_ms(queued), frames, top_frames.load());
+        return;
+    }
     std::vector<int16_t> mixed;
     if (audio_mono) { // both sides the average
         mixed.assign(samples, samples + frames * 2);
@@ -623,12 +634,17 @@ void play_audio(const int16_t *samples, int frames) {
         samples = mixed.data();
     }
     if (audio_playing && queued == 0) { // ran dry: refill before resuming
-        SDL_PauseAudioStreamDevice(audio_stream);
+        log_cfg::audio_event("output underrun top=%d", top_frames.load());
+        if (!SDL_PauseAudioStreamDevice(audio_stream)) log_cfg::audio_event("output pause_failed %s", SDL_GetError());
         audio_playing = false;
     }
-    SDL_PutAudioStreamData(audio_stream, samples, frames * 4);
+    if (!SDL_PutAudioStreamData(audio_stream, samples, frames * 4))
+        log_cfg::audio_event("output put_failed %s", SDL_GetError());
     if (!audio_playing && queued + frames * 4 >= start_queued_bytes) {
-        SDL_ResumeAudioStreamDevice(audio_stream);
+        if (SDL_ResumeAudioStreamDevice(audio_stream))
+            log_cfg::audio_event("output resume queued_ms=%.1f top=%d", queued_ms(queued + frames * 4), top_frames.load());
+        else
+            log_cfg::audio_event("output resume_failed %s", SDL_GetError());
         audio_playing = true;
     }
 }
@@ -1152,7 +1168,7 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
                 if (++shots_taken >= count) std::_Exit(0);
             }
         }
-        if (control) control.tick(top_frames, renderer);
+        if (control) control.tick(top_frames, renderer, capture_requested);
         if (burst_left > 0) {
             if (SDL_Surface *surface = SDL_RenderReadPixels(renderer, nullptr)) {
                 char file[16];
@@ -1168,6 +1184,11 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
             std::error_code ec;
             std::filesystem::create_directories(dir, ec);
             std::string name = std::to_string(SDL_GetTicks());
+            if (log_cfg::recent) {
+                log_cfg::audio_event("capture top=%d", top_frames.load());
+                bool saved = log_cfg::save_audio(dir / (name + "_audio.txt"));
+                show_message(saved ? "Saved captures/" + name + "_audio.txt" : "Could not save audio log");
+            }
             if (SDL_Surface *surface = SDL_RenderReadPixels(renderer, nullptr)) {
                 SDL_SavePNG(surface, utf8_path(dir / (name + ".png")).c_str());
                 SDL_DestroySurface(surface);

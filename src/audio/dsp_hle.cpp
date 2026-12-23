@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <functional>
+#include <string_view>
 #include <vector>
 
 namespace audio {
@@ -204,8 +206,11 @@ struct Voice {
 
     bool empty() const { return pos >= samples.size(); }
 
-    void enqueue(const Buffer &b) {
+    void enqueue(int voice, const Buffer &b) {
         auto it = std::upper_bound(queue.begin(), queue.end(), b.id, [](uint16_t id, const Buffer &x) { return id < x.id; });
+        if (!b.has_played)
+            log_cfg::audio_event("v%d enqueue id=%u addr=%08x len=%u pos=%u loop=%d slot=%zu depth=%zu", voice, b.id,
+                                 b.addr, b.length, b.play_position, b.looping, size_t(it - queue.begin()), queue.size() + 1);
         queue.insert(it, b);
     }
 
@@ -216,6 +221,12 @@ struct Voice {
                 (c - SOURCE_CONFIG) / SOURCE_CONFIG_SIZE, dirty, r.at(c + C_ENABLE)[0], (r.u16(c + C_FLAGS1) >> 2) & 3,
                 r.u16(c + C_FLAGS1), double(r.f32(c + C_RATE)), double(r.f32(c + C_GAIN)), double(r.f32(c + C_GAIN + 4)),
                 r.u32dsp(c + C_ADDR), r.u32dsp(c + C_LENGTH), r.u16(c + C_BUFFERS_DIRTY));
+        int voice = int((c - SOURCE_CONFIG) / SOURCE_CONFIG_SIZE);
+        if (dirty & (D_RESET | D_PARTIAL_RESET | D_ENABLE | D_PLAY_POS | D_PARTIAL_EMBEDDED))
+            log_cfg::audio_event("v%d config reset=%d clear=%d enable=%d seek=%d refill=%d old_id=%u pos=%u/%u depth=%zu",
+                                 voice, bool(dirty & D_RESET), bool(dirty & D_PARTIAL_RESET),
+                                 dirty & D_ENABLE ? int(r.at(c + C_ENABLE)[0]) : -1, bool(dirty & D_PLAY_POS),
+                                 bool(dirty & D_PARTIAL_EMBEDDED), cur_id, sample_number, cur_length, queue.size());
         if (dirty & D_RESET) *this = Voice{};
         if (dirty & D_PARTIAL_RESET) queue.clear();
         if (dirty & D_ENABLE) enabled = r.at(c + C_ENABLE)[0] != 0;
@@ -261,9 +272,9 @@ struct Voice {
             int32_t length = int32_t(r.u32dsp(c + C_LENGTH));
             if (length >= 0) {
                 uint16_t ps = r.u16(c + C_ADPCM_PS);
-                enqueue({r.u32dsp(c + C_ADDR), uint32_t(length), uint8_t(ps), r.s16(c + C_ADPCM_YN),
-                         r.s16(c + C_ADPCM_YN + 2), bool(flags2 & 1), bool(flags2 & 2), r.u16(c + C_BUFFER_ID), stereo,
-                         format, false, play_position, false});
+                enqueue(voice, {r.u32dsp(c + C_ADDR), uint32_t(length), uint8_t(ps), r.s16(c + C_ADPCM_YN),
+                                r.s16(c + C_ADPCM_YN + 2), bool(flags2 & 1), bool(flags2 & 2), r.u16(c + C_BUFFER_ID),
+                                stereo, format, false, play_position, false});
             }
         }
         if (dirty & D_QUEUE) {
@@ -273,15 +284,15 @@ struct Voice {
                 uint32_t b = c + C_BUFFERS + 20 * i;
                 int32_t length = int32_t(r.u32dsp(b + 4));
                 if (length < 0) continue;
-                enqueue({r.u32dsp(b), uint32_t(length), uint8_t(r.u16(b + 8)), r.s16(b + 10), r.s16(b + 12),
-                         r.at(b + 14)[0] != 0, r.at(b + 15)[0] != 0, r.u16(b + 16), stereo, format, true, 0, false});
+                enqueue(voice, {r.u32dsp(b), uint32_t(length), uint8_t(r.u16(b + 8)), r.s16(b + 10), r.s16(b + 12),
+                                r.at(b + 14)[0] != 0, r.at(b + 15)[0] != 0, r.u16(b + 16), stereo, format, true, 0, false});
             }
             r.put16(c + C_BUFFERS_DIRTY, 0);
         }
         r.put32le(c + C_DIRTY, 0);
     }
 
-    bool dequeue() {
+    bool dequeue(int voice) {
         if (queue.empty()) return false;
         Buffer b = queue.front();
         queue.erase(queue.begin());
@@ -289,18 +300,27 @@ struct Voice {
         samples = decode(b.format, b.stereo, b.addr, b.length, coeffs, yn1, yn2);
         pos = 0;
         if (samples.empty() && b.length) {
+            log_cfg::audio_event("v%d decode_failed id=%u addr=%08x len=%u", voice, b.id, b.addr, b.length);
             static bool warned;
             if (!warned) LOG("dsp: voice buffer at %08x is not in GPU-visible memory", b.addr);
             warned = true;
             return true;
         }
         sample_number = b.has_played ? 0 : b.play_position;
+        if (log_cfg::recent || log_cfg::dsp) {
+            // Streaming reuses addresses. Compare decoded content within this run, even across queue resets.
+            size_t pcm = samples.empty() ? 0 : std::hash<std::string_view>{}(
+                {reinterpret_cast<const char *>(samples.data()), samples.size() * sizeof(Sample)});
+            log_cfg::audio_event("v%d %s id=%u addr=%08x len=%u pos=%u format=%u rate=%.4g depth=%zu pcm=%016zx",
+                                 voice, b.has_played ? "loop" : "play", b.id, b.addr, b.length, sample_number, b.format,
+                                 rate, queue.size(), pcm);
+        }
         cur_addr = b.addr, cur_length = b.length, cur_stereo = b.stereo, cur_format = b.format;
         cur_looping = b.looping, cur_id = b.id, last_id = 0;
         buffer_update = b.from_queue && !b.has_played;
         if (b.looping && !samples.empty()) {
             b.has_played = true;
-            enqueue(b);
+            enqueue(voice, b);
         }
         pos = std::min<size_t>(sample_number, samples.size());
         return true;
@@ -341,7 +361,7 @@ struct Voice {
         sample_number += uint32_t(i);
     }
 
-    void generate() {
+    void generate(int voice) {
         frame.fill({});
         // a looping PCM16 buffer may be refilled while it plays (streamed music)
         if (cur_looping && cur_format == PCM16 && cur_addr && sample_number < cur_length && !samples.empty()) {
@@ -352,7 +372,8 @@ struct Voice {
             if (!fresh.empty()) samples = std::move(fresh), pos = 0;
         }
         if (empty()) {
-            if (dequeue()) return;
+            if (dequeue(voice)) return;
+            log_cfg::audio_event("v%d end id=%u pos=%u/%u", voice, cur_id, sample_number, cur_length);
             enabled = false;
             buffer_update = true;
             last_id = cur_id;
@@ -361,7 +382,7 @@ struct Voice {
         }
         size_t out = 0;
         while (out < frame.size()) {
-            if (empty() && !dequeue()) break;
+            if (empty() && !dequeue(voice)) break;
             if (empty()) continue;
             resample(out);
             if (empty() && out < frame.size() && queue.empty()) break;
@@ -448,7 +469,7 @@ void tick() {
     for (int i = 0; i < SOURCES; i++) {
         Voice &v = voices[i];
         v.parse(read, SOURCE_CONFIG + i * SOURCE_CONFIG_SIZE, ADPCM_COEFFS + i * 32);
-        if (v.enabled) v.generate();
+        if (v.enabled) v.generate(i);
         v.status(write, SOURCE_STATUS + i * SOURCE_STATUS_SIZE);
         for (int m = 0; m < 3; m++) v.mix_into(mixes[m], m);
     }

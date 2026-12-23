@@ -59,7 +59,7 @@ Press Esc to open the menu. Use Q / E to switch tabs, arrows to select and adjus
 
 Launching the EXE directly creates `build/bin/data/settings.json` on first use. Internal resolution defaults to 2×. The runtime uses the dump selected at build time unless `game.rom` specifies an absolute path or a path relative to the EXE. Clear this setting if an older configuration still points to a previous dump.
 
-Saves are stored in `build/bin/data/state/games/00040000001d1e00/save/`. Automated replays use separate save directories.
+Saves are stored in `build/bin/data/state/games/00040000001d1e00/save/`. Automated replays use separate save directories. Press F12 to save a screenshot and recent audio events in `captures/` next to the EXE.
 
 ## Testing and development
 

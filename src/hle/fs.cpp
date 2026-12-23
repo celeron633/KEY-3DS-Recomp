@@ -8,6 +8,7 @@
 #include "platform/platform.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -126,8 +127,13 @@ struct File : Service {
             uint32_t len = req.arg(2), dest = req.arg(4);
             uint64_t got = 0;
             if (romfs) {
+                auto start = std::chrono::steady_clock::now();
                 got = update ? dump().read_update_romfs(offset, mem::ptr(dest), len)
                              : dump().read_romfs(offset, mem::ptr(dest), len);
+                // BE4E streams stereo ADPCM in 16 KiB reads. Also keep slow reads that may delay the next mix.
+                double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+                if (len == 0x4000 || ms >= 2.0)
+                    log_cfg::audio_event("romfs offset=%#llx size=%u got=%llu read_ms=%.3f", offset, len, got, ms);
             } else if (shared) {
                 shared->stream.clear();
                 shared->stream.seekg(std::streamoff(offset));
