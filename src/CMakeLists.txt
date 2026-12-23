@@ -8,6 +8,7 @@ target_link_libraries(arm_interpreter PRIVATE key3ds_abi)
 target_compile_options(arm_interpreter PRIVATE /fp:precise /utf-8)
 add_executable(key3ds
     app/main.cpp
+    app/icon.rc
     audio/dsp_hle.cpp
     common/log.cpp
     cpu/dispatch.cpp
@@ -57,10 +58,11 @@ add_executable(key3ds
     video/upscale.cpp
     video/widescreen.cpp
 )
+set_source_files_properties(app/icon.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/app/KEY-3DS.ico")
 target_include_directories(key3ds PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(key3ds PRIVATE imgui_sdl arm_ops key3ds_abi arm_interpreter SDL3::SDL3-shared ws2_32 bcrypt gdi32 OneCore)
 target_compile_definitions(key3ds PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
-target_compile_options(key3ds PRIVATE /utf-8 /fp:precise /Z7)
+target_compile_options(key3ds PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/utf-8;/fp:precise;/Z7>")
 target_link_options(key3ds PRIVATE /DEBUG /INCREMENTAL:NO /STACK:16777216)
 set_target_properties(key3ds PROPERTIES OUTPUT_NAME "KEY-3DS" RUNTIME_OUTPUT_DIRECTORY "${KEY3DS_BIN_DIR}")
 add_custom_command(TARGET key3ds POST_BUILD
