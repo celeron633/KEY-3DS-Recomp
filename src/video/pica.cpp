@@ -206,14 +206,20 @@ struct VertexLoader {
 
 // ---- vertex shading and primitive assembly ----
 
-// vertex shader outputs -> semantics, per the output map registers
-struct OutputMap {
-    int8_t semantic[16][4];
-    uint32_t mask;
+// Decode the register maps once per draw. Keep writes in register order
+// because multiple components can target the same semantic.
+struct VertexMap {
+    uint8_t inputs[16];
+    uint32_t input_count, output_count = 0;
+    struct Component {
+        uint8_t reg, channel, semantic;
+    } outputs[7 * 4]; // VS_OUTPUT_COUNT is three bits
 
-    OutputMap() {
-        std::memset(semantic, -1, sizeof semantic);
-        mask = regs[VS_OUTPUT_MASK] & 0xFFFF;
+    VertexMap() {
+        input_count = (regs[VS_INPUT_CONFIG] & 0xF) + 1;
+        uint64_t input_map = regs[VS_INPUT_MAP_LO] | (uint64_t(regs[VS_INPUT_MAP_HI]) << 32);
+        for (uint32_t i = 0; i < input_count; i++) inputs[i] = (input_map >> (4 * i)) & 0xF;
+        uint32_t mask = regs[VS_OUTPUT_MASK] & 0xFFFF;
         uint32_t count = regs[VS_OUTPUT_COUNT] & 7, reg = 0;
         for (uint32_t k = 0; k < count; k++) {
             while (reg < 16 && !((mask >> reg) & 1)) reg++;
@@ -221,24 +227,23 @@ struct OutputMap {
             uint32_t m = regs[VS_OUTPUT_MAP + k];
             for (int c = 0; c < 4; c++) {
                 uint32_t sem = (m >> (8 * c)) & 0x1F;
-                semantic[reg][c] = sem < SEMANTIC_COUNT ? int8_t(sem) : -1;
+                if (sem < SEMANTIC_COUNT) outputs[output_count++] = {uint8_t(reg), uint8_t(c), uint8_t(sem)};
             }
             reg++;
         }
     }
 };
 
-Vertex shade(const Vec4 attrs[16], const OutputMap &map) {
+Vertex shade(const Vec4 attrs[16], const VertexMap &map) {
     Vec4 in[16] = {}, out[16] = {};
-    uint32_t inputs = (regs[VS_INPUT_CONFIG] & 0xF) + 1;
-    uint64_t input_map = regs[VS_INPUT_MAP_LO] | (uint64_t(regs[VS_INPUT_MAP_HI]) << 32);
-    for (uint32_t i = 0; i < inputs; i++) in[(input_map >> (4 * i)) & 0xF] = attrs[i];
+    for (uint32_t i = 0; i < map.input_count; i++) in[map.inputs[i]] = attrs[i];
     run_shader(vs, regs[VS_ENTRY] & 0xFFFF, in, out);
 
     Vertex v{};
-    for (int r = 0; r < 16; r++)
-        for (int c = 0; c < 4; c++)
-            if (map.semantic[r][c] >= 0) v.a[map.semantic[r][c]] = out[r][c];
+    for (uint32_t i = 0; i < map.output_count; i++) {
+        auto [reg, channel, semantic] = map.outputs[i];
+        v.a[semantic] = out[reg][channel];
+    }
     // colors are clamped to [0, 1] by magnitude
     for (int c = 0; c < 4; c++) v.a[COLOR + c] = std::fmin(std::fabs(v.a[COLOR + c]), 1.0f);
     return v;
@@ -464,7 +469,7 @@ void draw(bool indexed) {
             LOG("    tev %08x %08x %08x %08x %08x", regs[b], regs[b + 1], regs[b + 2], regs[b + 3], regs[b + 4]);
     }
     VertexLoader loader;
-    OutputMap map;
+    VertexMap map;
     uint32_t n = regs[VERTEX_COUNT];
     const uint8_t *indices = nullptr;
     bool wide = regs[INDEX_BUFFER] >> 31;
@@ -510,24 +515,22 @@ void draw(bool indexed) {
         for (uint32_t index : unique) slot[index] = -1;
     } else {
         // indexed draws reuse shaded vertices
-        struct CacheEntry {
-            uint32_t index = ~0u;
-            Vertex v;
-        };
-        static CacheEntry cache[256];
-        for (auto &e : cache) e.index = ~0u;
+        // Reset only the densely packed tags, leaving the vertex data untouched.
+        static Vertex cache[256];
+        uint32_t tags[256];
+        if (indexed) std::memset(tags, 0xff, sizeof tags);
         Vec4 attrs[16]{};
         for (uint32_t i = 0; i < n; i++) {
             uint32_t index = index_at(i);
             if (indexed) {
-                CacheEntry &e = cache[index & 255];
-                if (e.index != index) {
+                uint32_t slot = index & 255;
+                if (tags[slot] != index) {
                     loader.read(index, attrs);
-                    e.v = shade(attrs, map);
-                    e.index = index;
+                    cache[slot] = shade(attrs, map);
+                    tags[slot] = index;
                 }
-                assembler.push(e.v);
-                w = e.v.a[POS + 3];
+                assembler.push(cache[slot]);
+                w = cache[slot].a[POS + 3];
             } else {
                 loader.read(index, attrs);
                 Vertex v = shade(attrs, map);
@@ -591,7 +594,7 @@ void write_fixed_attr(uint32_t value) {
     if (immediate_count > int(regs[VS_INPUT_LAST] & 0xF)) {
         immediate_count = 0;
         begin_draw();
-        assembler.push(shade(immediate, OutputMap()));
+        assembler.push(shade(immediate, VertexMap()));
         end_draw();
     }
 }
