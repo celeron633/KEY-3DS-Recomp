@@ -12,10 +12,11 @@
 
 ### 1. 准备卡带镜像
 
-使用自己导出的已解密美版卡带镜像（`CTR-P-BE4E`），不叠加更新包。核对[版本与指纹](docs/architecture/be4e.md)后，将文件放在以下路径。
+使用自己导出的已解密美版卡带镜像（`CTR-P-BE4E`），不叠加更新包。核对[版本与指纹](docs/architecture/be4e.md)后，将文件放在以下任一路径。两者都有时默认优先使用 `.cci`。
 
 ```text
 local/dumped/Kirby's Extra Epic Yarn.cci
+local/dumped/Kirby's Extra Epic Yarn.3ds
 ```
 
 ### 2. 安装构建工具

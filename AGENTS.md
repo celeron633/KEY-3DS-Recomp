@@ -11,7 +11,7 @@
 
 在 Windows x64 上安装 MSVC、Windows SDK、CMake 3.24+、Ninja、Python 3、Rust MSVC 工具链和 Cargo。在项目根目录打开 PowerShell。
 
-将自己导出的已解密美版 BE4E 卡带镜像放到 `local/dumped/Kirby's Extra Epic Yarn.cci`，不叠加更新包。运行时仍需从镜像读取游戏资源。
+将自己导出的已解密美版 BE4E 卡带镜像放到 `local/dumped/Kirby's Extra Epic Yarn.cci` 或同名 `.3ds`，不叠加更新包。运行时仍需从镜像读取游戏资源。
 
 ```powershell
 .\scripts\windows\generate.cmd      # 提取游戏程序并生成 C 代码

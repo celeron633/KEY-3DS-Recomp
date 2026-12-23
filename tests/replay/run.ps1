@@ -3,6 +3,7 @@ $ErrorActionPreference='Stop'
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
 $work = Join-Path $root 'local\run'
 $rom = Join-Path $root "local\dumped\Kirby's Extra Epic Yarn.cci"
+if (!(Test-Path -LiteralPath $rom -PathType Leaf)) { $rom = [IO.Path]::ChangeExtension($rom, '.3ds') }
 $out = Join-Path $work ('replay-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 New-Item -ItemType Directory -Path "$out\frames" | Out-Null
 $env:KEY3DS_HOME="$out\data"

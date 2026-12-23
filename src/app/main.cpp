@@ -153,7 +153,7 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--play") == 0) continue;
         if (std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0) {
-            std::printf("KEY-3DS - %s (USA)\nUsage: %s [--play] [BE4E.cci]\n"
+            std::printf("KEY-3DS - %s (USA)\nUsage: %s [--play] [BE4E.cci|BE4E.3ds]\n"
                         "Without a path, use rom in settings.ini or the default cartridge. Esc opens settings.\n"
                         "GPL-3.0-only. See LICENSE and THIRD-PARTY.txt.\n", be4e::title, argv[0]);
             return 0;

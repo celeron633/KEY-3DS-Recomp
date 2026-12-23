@@ -4,10 +4,11 @@ import tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from cartridge import cartridge
+
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "build/bin"
 PORTABLE = ROOT / "scripts/windows/portable"
-ROM = ROOT / "local/dumped/Kirby's Extra Epic Yarn.cci"
 OUTPUT = ROOT / "build/package/KEY-3DS-win64.zip"
 
 
@@ -25,7 +26,8 @@ def payload():
     for name in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
         files[name] = crt[0] / name
     files["README.txt"] = PORTABLE / "README.txt"
-    files["game.cci"] = ROM
+    rom = cartridge(ROOT / "local/dumped")
+    files["game" + rom.suffix] = rom
     for path in files.values():
         if not path.is_file() or not path.stat().st_size:
             raise SystemExit(f"Missing or empty package input: {path}")

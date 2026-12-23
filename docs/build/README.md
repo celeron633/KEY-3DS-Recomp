@@ -1,6 +1,6 @@
 # 构建与试玩
 
-在 Windows x64 项目根目录操作。将自己的[美版卡带本体](../architecture/be4e.md)放在 `local/dumped/Kirby's Extra Epic Yarn.cci`，不叠加更新包。
+在 Windows x64 项目根目录操作。将自己已解密的[美版卡带本体](../architecture/be4e.md)放在 `local/dumped/` 下，命名为 `Kirby's Extra Epic Yarn.cci` 或 `Kirby's Extra Epic Yarn.3ds`，不叠加更新包。生成、打包和回放脚本优先选取 `.cci`。
 
 ## 首次构建
 

@@ -5,16 +5,17 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from cartridge import cartridge
+
 root = Path(__file__).resolve().parents[1]
 local = root / "local"
 tools = root / "build/tools/release"
-rom = local / "dumped/Kirby's Extra Epic Yarn.cci"
 code_hash = "243c7af060fedc05ce78142cab127cef71d9d9c4ee9748f22362dd1a2e6af9aa"
 
 
 def generate(dest: Path) -> None:
     extracted = dest / "extracted"
-    subprocess.run([tools / "ctrx.exe", "--code-only", rom, extracted], check=True)
+    subprocess.run([tools / "ctrx.exe", "--code-only", cartridge(local / "dumped"), extracted], check=True)
     if sha256((extracted / "code.bin").read_bytes()).hexdigest() != code_hash:
         raise SystemExit("Expected BE4E USA without updates. Stopping before recompilation.")
     subprocess.run([tools / "recomp.exe", "emit", extracted, dest / "generated"], check=True)

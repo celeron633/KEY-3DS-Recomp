@@ -696,10 +696,14 @@ void run(GameStart start, const char *cli_dump) {
         if (!base) fatal("Cannot locate KEY-3DS.exe: %s", SDL_GetError());
         const auto bin = std::filesystem::u8path(base);
         const auto root = (bin / "../..").lexically_normal();
-        const bool development = !std::filesystem::exists(bin / "game.cci") &&
-                                 std::filesystem::is_regular_file(root / "src/game/be4e.cpp");
+        const bool packaged = std::filesystem::is_regular_file(bin / "game.cci") ||
+                              std::filesystem::is_regular_file(bin / "game.3ds");
+        const bool development = !packaged && std::filesystem::is_regular_file(root / "src/game/be4e.cpp");
         platform::set_play_directory(development ? root / "local/run/play" : bin / "data");
-        const char *default_rom = development ? "../../local/dumped/Kirby's Extra Epic Yarn.cci" : "game.cci";
+        const std::string stem = development ? "../../local/dumped/Kirby's Extra Epic Yarn" : "game";
+        const auto cci = stem + ".cci", three_ds = stem + ".3ds";
+        const auto &default_rom = !std::filesystem::is_regular_file(bin / cci) &&
+                                  std::filesystem::is_regular_file(bin / three_ds) ? three_ds : cci;
         s.rom = default_rom;
         s.load();
         if (s.rom.empty()) s.rom = default_rom;

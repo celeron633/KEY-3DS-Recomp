@@ -12,10 +12,11 @@ If you've already built the game on this PC, double-click `build/bin/KEY-3DS.exe
 
 ### 1. Prepare your cartridge dump
 
-Use your own decrypted US cartridge dump (`CTR-P-BE4E`) without updates. Check the [version and file hashes](docs/architecture/be4e.md), then place the file at this exact path.
+Use your own decrypted US cartridge dump (`CTR-P-BE4E`) without updates. Check the [version and file hashes](docs/architecture/be4e.md), then place the file at either path. If both exist, the default is `.cci`.
 
 ```text
 local/dumped/Kirby's Extra Epic Yarn.cci
+local/dumped/Kirby's Extra Epic Yarn.3ds
 ```
 
 ### 2. Install the build tools
