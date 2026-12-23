@@ -24,6 +24,7 @@ add_executable(key3ds
     hle/err.cpp
     hle/frd.cpp
     hle/fs.cpp
+    hle/save_store.cpp
     hle/gsp.cpp
     hle/hid.cpp
     hle/offline.cpp
@@ -96,6 +97,15 @@ add_executable(file_io_test EXCLUDE_FROM_ALL ../tests/hle/file_io.cpp)
 target_include_directories(file_io_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(file_io_test PRIVATE key3ds_abi)
 add_custom_target(check_file_io COMMAND file_io_test DEPENDS file_io_test VERBATIM)
+
+add_executable(save_store_test EXCLUDE_FROM_ALL
+    ../tests/hle/save_store.cpp hle/save_store.cpp platform/windows/sha256.cpp common/log.cpp)
+target_include_directories(save_store_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(save_store_test PRIVATE key3ds_abi bcrypt)
+target_compile_definitions(save_store_test PRIVATE _CRT_SECURE_NO_WARNINGS)
+add_custom_target(check_save_store
+    COMMAND save_store_test "${PROJECT_SOURCE_DIR}/build/run"
+    DEPENDS save_store_test VERBATIM)
 
 add_executable(osd_test EXCLUDE_FROM_ALL ../tests/video/osd.cpp frontend/osd.cpp frontend/settings.cpp)
 target_include_directories(osd_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

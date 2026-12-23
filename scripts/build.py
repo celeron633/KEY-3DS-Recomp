@@ -48,7 +48,7 @@ def main():
     if action in ("check", "package"):
         targets = ["check_fallback"]
         if action == "check":
-            targets.extend(["check_texture", "check_osd", "check_dsp_frames", "check_file_io"])
+            targets.extend(["check_texture", "check_osd", "check_dsp_frames", "check_file_io", "check_save_store"])
         subprocess.run(["cmake", "--build", ROOT / "build/host", "--target", *targets, "-j", "5"], check=True)
     if action == "package":
         package(args.rom)

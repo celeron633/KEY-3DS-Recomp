@@ -2,6 +2,7 @@
 // lives in a folder in the user's data directory.
 #include "service.h"
 #include "file_io.h"
+#include "save_store.h"
 
 #include "loader/dump.h"
 #include "common/log.h"
@@ -83,7 +84,7 @@ std::optional<fs::path> host_path(const fs::path &root, const Path &p) {
         size_t end = text.find('/', start);
         if (end == std::string::npos) end = text.size();
         std::string part = text.substr(start, end - start);
-        if (part == "..") return std::nullopt;
+        if (part == ".." || part.find_first_of("\\:") != std::string::npos) return std::nullopt;
         if (!part.empty() && part != ".") out /= part;
         start = end + 1;
     }
@@ -306,15 +307,41 @@ struct FsUser : Service {
 
     FsUser() : Service("fs:USER") {}
 
-    fs::path save_root() const { return game_root() / "save"; }
+    std::optional<SaveStore> store;
+    std::shared_ptr<file_io::ArchiveWrites> save_writes;
+
+    SaveStore &saves() {
+        if (!store) store.emplace(game_root());
+        return *store;
+    }
+
+    uint32_t commit(Archive &a) {
+        auto result = a.writes->commit();
+        if (a.id == SAVE_DATA) {
+            // A short write cannot be repaired by a second commit. Reopening
+            // the save archive starts a fresh copy of the last good data.
+            if (result) return a.writes->record(result);
+            saves().commit();
+        }
+        return result;
+    }
+
+    void close_archive(uint64_t handle) {
+        auto it = archives.find(handle);
+        if (it == archives.end()) return;
+        bool save = it->second.id == SAVE_DATA;
+        archives.erase(it);
+        if (!save) return;
+        for (auto &[id, a] : archives)
+            if (a.id == SAVE_DATA) return;
+        save_writes.reset();
+        saves().discard();
+    }
     // SD-card extra data, by extdata id
     fs::path extdata_root(uint32_t low, uint32_t high) const {
         char name[24];
         std::snprintf(name, sizeof name, "%08x%08x", high, low);
         return platform::state_dir() / "extdata" / name;
-    }
-    fs::path secure_value_path(uint32_t slot) const {
-        return game_root() / ("save_secure_value_" + std::to_string(slot) + ".bin");
     }
 
     // opens archive `id`; result code on failure
@@ -325,8 +352,9 @@ struct FsUser : Service {
             *out = {id, {}};
             return kernel::RESULT_OK;
         case SAVE_DATA:
-            if (!fs::exists(save_root())) return ERR_NOT_FORMATTED;
-            *out = {id, save_root()};
+            if (!saves().formatted()) return ERR_NOT_FORMATTED;
+            if (!save_writes) save_writes = std::make_shared<file_io::ArchiveWrites>();
+            *out = {id, saves().open(), save_writes};
             return kernel::RESULT_OK;
         case EXT_SAVE_DATA: { // binary path: media type, extdata id low, high
             uint32_t w[3] = {};
@@ -425,7 +453,7 @@ struct FsUser : Service {
         r.push_handles({kernel::add_handle(std::make_shared<kernel::Session>(f))}, true);
     }
 
-    void handle(Request &req) override {
+    void handle(Request &req) override try {
         switch (req.id()) {
         case 0x0801: // Initialize
         case 0x0861: // InitializeWithSdkVersion
@@ -461,11 +489,11 @@ struct FsUser : Service {
         }
         case 0x080D: { // ControlArchive(archive, action, ...)
             Archive *a = archive(req.arg(0), req.arg(1));
-            req.reply(1, 0, !a ? kernel::RESULT_INVALID_HANDLE : req.arg(2) == 0 ? a->writes->commit() : 0);
+            req.reply(1, 0, !a ? kernel::RESULT_INVALID_HANDLE : req.arg(2) == 0 ? commit(*a) : 0);
             break;
         }
         case 0x080E: // CloseArchive(handle)
-            archives.erase(uint64_t(req.arg(0)) | (uint64_t(req.arg(1)) << 32));
+            close_archive(uint64_t(req.arg(0)) | (uint64_t(req.arg(1)) << 32));
             req.reply(1, 0);
             break;
         case 0x0802: { // OpenFile(transaction, archive, path type, size, flags, attributes, path)
@@ -609,7 +637,7 @@ struct FsUser : Service {
             break;
         }
         case 0x0845: { // GetFormatInfo(archive id, path) -> total size, directories, files, duplicate data
-            if (req.arg(0) == SAVE_DATA && !fs::exists(save_root())) {
+            if (req.arg(0) == SAVE_DATA && !saves().formatted()) {
                 req.reply(1, 0, ERR_NOT_FORMATTED);
                 break;
             }
@@ -624,15 +652,26 @@ struct FsUser : Service {
         // checks it against the save. Kept next to the save directory, not inside it.
         case 0x0875: { // SetThisSaveDataSecureValue(?, ?, slot, value lo, value hi, ?)
             uint64_t value = req.arg(3) | (uint64_t(req.arg(4)) << 32);
-            std::ofstream file(secure_value_path(req.arg(2)), std::ios::binary);
+            if (!saves().formatted()) {
+                req.reply(1, 0, ERR_NOT_FORMATTED);
+                break;
+            }
+            saves().open();
+            std::ofstream file(saves().secure_value(req.arg(2)), std::ios::binary);
             file.write(reinterpret_cast<const char *>(&value), sizeof value);
             file.close();
-            req.reply(1, 0, file ? 0 : file_io::error());
+            uint32_t result = file ? 0 : file_io::error();
+            if (save_writes) save_writes->record(result);
+            else {
+                if (!result) saves().commit();
+                saves().discard();
+            }
+            req.reply(1, 0, result);
             break;
         }
         case 0x086F: { // GetThisSaveDataSecureValue(slot) -> exists, is gamecard, value
             uint64_t value = 0;
-            bool exists = bool(std::ifstream(secure_value_path(req.arg(0)), std::ios::binary)
+            bool exists = bool(std::ifstream(saves().secure_value(req.arg(0)), std::ios::binary)
                                    .read(reinterpret_cast<char *>(&value), sizeof value));
             auto r = req.reply(5, 0);
             r.push(exists);
@@ -642,18 +681,17 @@ struct FsUser : Service {
         }
         case 0x084C: // FormatSaveData(archive id, path, block size, dirs, files, buckets, duplicate data)
             if (req.arg(0) == SAVE_DATA) {
-                std::error_code ec;
-                fs::remove_all(save_root(), ec);
-                for (auto &e : fs::directory_iterator(game_root(), ec))
-                    if (e.path().filename().string().starts_with("save_secure_value_")) fs::remove(e.path(), ec);
-                fs::create_directories(save_root());
-                LOG("fs: formatted save data at %s", save_root().string().c_str());
+                saves().format();
+                LOG("fs: initialized save workspace");
             }
             req.reply(1, 0);
             break;
         default:
             unimplemented(*this, req);
         }
+    } catch (const fs::filesystem_error &e) {
+        LOG("fs: command %04x failed: %s", req.id(), e.what());
+        req.reply(1, 0, file_io::error(e.code().default_error_condition().value()));
     }
 };
 
