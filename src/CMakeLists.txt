@@ -75,3 +75,8 @@ add_custom_target(check_fallback
     COMMAND "${CMAKE_COMMAND}" "-DTEST_EXE=$<TARGET_FILE:fallback_test>"
             -P "${PROJECT_SOURCE_DIR}/tests/cpu/check.cmake"
     DEPENDS fallback_test VERBATIM)
+
+add_executable(texture_test EXCLUDE_FROM_ALL ../tests/video/texture.cpp video/texture.cpp)
+target_include_directories(texture_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(texture_test PRIVATE _CRT_SECURE_NO_WARNINGS)
+add_custom_target(check_texture COMMAND texture_test DEPENDS texture_test VERBATIM)

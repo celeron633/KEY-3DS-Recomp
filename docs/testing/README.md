@@ -16,6 +16,14 @@
 
 2026-12-23，Windows x64、RTX 3060、Vulkan 2× 两项均通过。[标题](../../local/run/replay-20261223-140301-757/frames/scene_0.png) · [关卡起点](../../local/run/replay-20261223-140245-368/frames/scene_76.png) · [向右移动后](../../local/run/replay-20261223-140245-368/frames/scene_82.png) · [日志](../../local/run/replay-20261223-140245-368/boot.log)
 
+## ETC 纹理解码
+
+在 Windows x64 项目根目录构建宿主后，用 PowerShell 运行以下检查。测试用固定种子生成 ETC1 和 ETC1A4 纹理，覆盖单列和多列 8×8 图块，要求批量解码的每个 RGBA 像素与软件逐点采样一致。2026-12-23 已通过。
+
+```powershell
+cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build local\build\host --target check_texture"
+```
+
 ## ARM 解释器回退
 
 在 Windows x64 项目根目录构建宿主后，用 PowerShell 运行以下检查。

@@ -24,11 +24,21 @@ constexpr uint32_t BITS[16] = {32, 24, 16, 16, 16, 16, 16, 8, 8, 8, 4, 4, 4, 8, 
 constexpr uint32_t UNIT_BASE[3] = {TEX0_BORDER, 0x091, 0x099};
 constexpr uint32_t UNIT_FORMAT[3] = {TEX0_FORMAT, 0x096, 0x09E};
 
-Rgba etc1(uint64_t block, uint32_t x, uint32_t y) {
-    static constexpr int MODIFIERS[8][2] = {{2, 8}, {5, 17}, {9, 29}, {13, 42}, {18, 60}, {24, 80}, {33, 106}, {47, 183}};
-    uint32_t texel = 4 * x + y;
-    if ((block >> 32) & 1) std::swap(x, y); // flip: sub-blocks are stacked vertically
-    bool second = x >= 2;
+struct EtcBase {
+    int r, g, b;
+    uint32_t table;
+
+    Rgba color(uint64_t block, uint32_t index) const {
+        static constexpr int MODIFIERS[8][2] = {
+            {2, 8}, {5, 17}, {9, 29}, {13, 42}, {18, 60}, {24, 80}, {33, 106}, {47, 183}};
+        int m = MODIFIERS[table][(block >> index) & 1];
+        if ((block >> (16 + index)) & 1) m = -m;
+        auto clamp = [](int v) { return uint8_t(std::clamp(v, 0, 255)); };
+        return {clamp(r + m), clamp(g + m), clamp(b + m), 255};
+    }
+};
+
+EtcBase etc_base(uint64_t block, bool second) {
     int r, g, b;
     if ((block >> 33) & 1) { // differential: 5-bit base, 3-bit signed delta for the second
         auto delta = [&](int shift) { return int(int64_t(block << (61 - shift)) >> 61); };
@@ -41,10 +51,42 @@ Rgba etc1(uint64_t block, uint32_t x, uint32_t y) {
         b = expand4((block >> (40 + shift)) & 15);
     }
     uint32_t table = second ? (block >> 34) & 7 : (block >> 37) & 7;
-    int m = MODIFIERS[table][(block >> texel) & 1];
-    if ((block >> (16 + texel)) & 1) m = -m;
-    auto clamp = [](int v) { return uint8_t(std::clamp(v, 0, 255)); };
-    return {clamp(r + m), clamp(g + m), clamp(b + m), 255};
+    return {r, g, b, table};
+}
+
+bool etc_second(uint64_t block, uint32_t x, uint32_t y) {
+    return ((block >> 32) & 1 ? y : x) >= 2;
+}
+
+// Each 8x8 tile contains four 4x4 ETC blocks in row-major order. Decode
+// the two base colors once per block, keeping the column-major selector bits.
+template<bool alpha>
+void decode_etc(const Texture &t, uint8_t *rgba) {
+    const uint8_t *p = t.data;
+    for (uint32_t ty = 0; ty < t.height; ty += 8) {
+        for (uint32_t tx = 0; tx < t.width; tx += 8) {
+            for (uint32_t sub = 0; sub < 4; sub++) {
+                uint64_t alphas = 0, block;
+                if constexpr (alpha) {
+                    std::memcpy(&alphas, p, 8);
+                    p += 8;
+                }
+                std::memcpy(&block, p, 8);
+                p += 8;
+                EtcBase base[] = {etc_base(block, false), etc_base(block, true)};
+                uint32_t left = tx + (sub % 2) * 4, top = ty + (sub / 2) * 4;
+                for (uint32_t y = 0; y < 4; y++) {
+                    uint8_t *row = rgba + (size_t(top + y) * t.width + left) * 4;
+                    for (uint32_t x = 0; x < 4; x++) {
+                        uint32_t index = 4 * x + y;
+                        Rgba c = base[etc_second(block, x, y)].color(block, index);
+                        if constexpr (alpha) c.a = expand4((alphas >> (4 * index)) & 15);
+                        std::memcpy(row + 4 * x, &c, 4);
+                    }
+                }
+            }
+        }
+    }
 }
 
 Rgba texel(const Texture &t, uint32_t x, uint32_t y) {
@@ -62,7 +104,7 @@ Rgba texel(const Texture &t, uint32_t x, uint32_t y) {
             sub += 8;
         }
         std::memcpy(&word, sub, 8);
-        Rgba c = etc1(word, x, y);
+        Rgba c = etc_base(word, etc_second(word, x, y)).color(word, 4 * x + y);
         c.a = a;
         return c;
     }
@@ -159,6 +201,8 @@ Texture load_texture(int unit) {
 }
 
 void decode_texture(const Texture &t, uint8_t *rgba) {
+    if (t.format == T_ETC1) return decode_etc<false>(t, rgba);
+    if (t.format == T_ETC1A4) return decode_etc<true>(t, rgba);
     for (uint32_t y = 0; y < t.height; y++)
         for (uint32_t x = 0; x < t.width; x++) {
             Rgba c = texel(t, x, y);
