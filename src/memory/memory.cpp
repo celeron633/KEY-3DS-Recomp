@@ -1,0 +1,158 @@
+#include "memory/memory.h"
+
+#include "common/log.h"
+#include "recomp.h"
+
+#include <algorithm>
+#include <bitset>
+#include <cstring>
+#include <memory>
+
+#ifdef _WIN32
+
+#include <windows.h>
+#else
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
+
+uint8_t *recomp_mem = nullptr;
+
+namespace mem {
+namespace {
+constexpr uint64_t SPACE = uint64_t(1) << 32;
+// one bit per guest page
+std::unique_ptr<std::bitset<SPACE / PAGE>> committed;
+#ifndef _WIN32
+uint64_t host_page_size() {
+    static const uint64_t size = [] {
+        long p = sysconf(_SC_PAGESIZE);
+        return p > 0 ? uint64_t(p) : uint64_t(PAGE);
+    }();
+    return size;
+}
+#endif
+
+void check_range(uint32_t addr, uint32_t size) {
+    if (addr % PAGE || size % PAGE || uint64_t(addr) + size > SPACE)
+        fatal("bad memory range %08x+%08x", addr, size);
+}
+} // namespace
+
+#ifdef _WIN32
+#include "platform/windows/alias.inc"
+#endif
+
+void init() {
+#ifdef _WIN32
+    void *p = reserve_be4e();
+#else
+    void *p = mmap(nullptr, SPACE, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (p == MAP_FAILED) p = nullptr;
+#endif
+    if (!p) fatal("could not reserve 4 GiB of address space for guest memory");
+    recomp_mem = static_cast<uint8_t *>(p);
+    committed = std::make_unique<std::bitset<SPACE / PAGE>>();
+}
+
+void commit(uint32_t addr, uint32_t size) {
+    check_range(addr, size);
+    if (!size) return;
+#ifdef _WIN32
+    DWORD old;
+    if (addr>=HEAP_BASE && uint64_t(addr)+size<=arena) {
+        if (!VirtualProtect(ptr(addr),size,PAGE_READWRITE,&old)) fatal("Cannot commit heap");
+        for (uint32_t off=0;off<size;off+=PAGE)
+            if (!is_committed(addr+off)) std::memset(ptr(addr+off),0,PAGE);
+    } else if (!VirtualAlloc(recomp_mem + addr, size, MEM_COMMIT, PAGE_READWRITE))
+        fatal("could not commit guest memory %08x+%08x", addr, size);
+#else
+    // POSIX mprotect requires host-page alignment (16 KiB on Apple Silicon, 64 KiB on some ARM64)
+    uint64_t hp = host_page_size();
+    uint64_t hstart = uint64_t(addr) & ~(hp - 1);
+    uint64_t hend = (uint64_t(addr) + size + hp - 1) & ~(hp - 1);
+    if (hend > SPACE) hend = SPACE;
+    if (mprotect(recomp_mem + hstart, size_t(hend - hstart), PROT_READ | PROT_WRITE) != 0)
+        fatal("could not commit guest memory %08x+%08x", addr, size);
+    if (hp > PAGE) {
+        // Fresh host pages are already OS-zeroed; only zero newly committed guest pages inside
+        // host pages that already held another committed guest page (so they were already RW).
+        uint64_t end = uint64_t(addr) + size;
+        for (uint64_t p = hstart; p < hend; p += hp) {
+            bool had_committed = false;
+            for (uint64_t g = p; g < p + hp; g += PAGE)
+                if (committed->test(g / PAGE)) {
+                    had_committed = true;
+                    break;
+                }
+            if (!had_committed) continue;
+            uint64_t z0 = std::max<uint64_t>(p, addr), z1 = std::min<uint64_t>(p + hp, end);
+            for (uint64_t a = z0; a < z1; a += PAGE)
+                if (!committed->test(a / PAGE)) std::memset(recomp_mem + a, 0, PAGE);
+        }
+    }
+#endif
+    for (uint64_t a = addr; a < uint64_t(addr) + size; a += PAGE) committed->set(a / PAGE);
+}
+
+void decommit(uint32_t addr, uint32_t size) {
+    check_range(addr, size);
+    if (!size) return;
+    for (uint64_t a = addr; a < uint64_t(addr) + size; a += PAGE) committed->reset(a / PAGE);
+#ifdef _WIN32
+    if (addr>=HEAP_BASE && uint64_t(addr)+size<=arena) {
+        DWORD old;
+        for (uint32_t off=0;off<size;off+=PAGE) {
+            if (!VirtualProtect(ptr(addr+off),PAGE,PAGE_NOACCESS,&old)) fatal("Cannot release heap");
+        }
+    } else VirtualFree(recomp_mem + addr, size, MEM_DECOMMIT);
+#else
+    uint64_t hp = host_page_size();
+    if (hp <= PAGE) {
+        // drop the pages (so recommit is zero-filled), then make them inaccessible
+        mmap(recomp_mem + addr, size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0);
+    } else {
+        // only drop host pages that have no remaining committed guest pages; zero any shared ones
+        uint64_t hstart = uint64_t(addr) & ~(hp - 1);
+        uint64_t hend = (uint64_t(addr) + size + hp - 1) & ~(hp - 1);
+        if (hend > SPACE) hend = SPACE;
+        for (uint64_t p = hstart; p < hend; p += hp) {
+            bool any = false;
+            for (uint64_t g = p; g < p + hp; g += PAGE)
+                if (committed->test(g / PAGE)) {
+                    any = true;
+                    break;
+                }
+            if (!any) {
+                mmap(recomp_mem + p, size_t(hp), PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE,
+                     -1, 0);
+            } else {
+                uint64_t z0 = std::max<uint64_t>(p, addr), z1 = std::min<uint64_t>(p + hp, uint64_t(addr) + size);
+                if (z1 > z0) std::memset(recomp_mem + z0, 0, size_t(z1 - z0));
+            }
+        }
+    }
+#endif
+}
+
+bool is_committed(uint32_t addr) { return committed->test(addr / PAGE); }
+
+uint8_t *ptr(uint32_t addr) { return recomp_mem + addr; }
+
+uint32_t read32(uint32_t addr) {
+    uint32_t v;
+    std::memcpy(&v, recomp_mem + addr, 4);
+    return v;
+}
+
+void write32(uint32_t addr, uint32_t value) { std::memcpy(recomp_mem + addr, &value, 4); }
+
+bool guest_address(const void *host, uint32_t *out) {
+    auto p = static_cast<const uint8_t *>(host);
+    if (p < recomp_mem || uint64_t(p - recomp_mem) >= SPACE) return false;
+    *out = uint32_t(p - recomp_mem);
+    return true;
+}
+
+} // namespace mem
+

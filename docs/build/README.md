@@ -1,0 +1,33 @@
+# 构建与试玩
+
+在 Windows x64 项目根目录操作。将自己的[美版卡带本体](../architecture/be4e.md)放在 `local/dumped/Kirby's Extra Epic Yarn.cci`，不叠加更新包。
+
+## 首次构建
+
+需要 Visual Studio 的 MSVC x64 和 Windows SDK、CMake 3.24+、Ninja、Python 3、Rust MSVC 与 Cargo。脚本会准备 SDL3 3.4.16，首次下载依赖需要联网。
+
+```powershell
+.\scripts\windows\generate.cmd
+.\scripts\windows\build-module.cmd
+.\scripts\windows\build.cmd
+```
+
+三步依次生成 C、编译 `be4e.dll`、编译 `KEY-3DS.exe`。ARM11 解释器由 C++ 编译并静态链接到宿主。仅生成游戏代码时需要 Rust 和 Cargo。使用当前 ABI 的 `be4e.dll` 可直接复用，只需执行最后一步。早期 ABI 8 模块需重新生成并编译。
+
+## 一键打包
+
+在 Windows x64 项目根目录运行 [package.cmd](../../scripts/windows/package.cmd)。
+
+```powershell
+.\scripts\windows\package.cmd
+```
+
+脚本会在缺少 `lookup.c` 时生成游戏代码，增量构建模块和宿主，执行解释器测试。随后[打包程序](../../scripts/package.py)将程序、游戏模块、SDL3、VC++ x64 运行库、卡带镜像、启动脚本、说明和许可放入 `local/package/KEY-3DS-win64.zip`。校验 ZIP 内容后才替换旧包。包内包含个人卡带镜像和生成的游戏代码，请仅供自己使用。
+
+完整解压到可写目录，双击 `KEY-3DS/Play.cmd`。目标电脑需要 Windows x64 和支持 Vulkan 的显卡驱动。存档位于包内 `data/state/`，回退日志位于 `data/arm-misses.tsv`。脚本不会打包原有存档和设置，更新前请备份解压目录中的 `data/`。在解压后的 `KEY-3DS/` 下运行 `.\Play.cmd --check` 使用独立的 `check/` 目录，并在 600 帧后写出 `title_0.png`。
+
+## 试玩
+
+双击 [Play.cmd](../../Play.cmd)。方向键移动，WASD 控制摇杆，K / J / I / U 对应 A / B / X / Y，Q / E 对应 L / R。Enter 开始，Backspace 选择，鼠标点击下屏，F11 切换全屏。
+
+存档位于 `local/run/play/state/games/00040000001d1e00/save/`。[自动回放](../testing/README.md)使用独立目录。

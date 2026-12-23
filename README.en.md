@@ -1,0 +1,67 @@
+# KEY-3DS-Recomp
+
+[简体中文](README.md) · **English**
+
+A PC port of the US edition of *Kirby's Extra Epic Yarn* for Nintendo 3DS, built using static recompilation. The build tools turn your cartridge dump into a native game module. The C++ runtime handles dual-screen rendering, input, audio, and saves.
+
+**Current status** — On Windows x64 with Vulkan at 2× internal resolution, a replay from a fresh start reached Patch Castle in Normal Mode and confirmed character movement. A full playthrough, loading saves after restarting, audio playback through speakers, and Linux support remain unverified.
+
+## Quick start
+
+If you've already built the game on this PC, double-click [Play.cmd](Play.cmd). For your first build, follow these steps.
+
+### 1. Prepare your cartridge dump
+
+Use your own decrypted US cartridge dump (`CTR-P-BE4E`) without updates. Check the [version and file hashes](docs/architecture/be4e.md), then place the file at this exact path.
+
+```text
+local/dumped/Kirby's Extra Epic Yarn.cci
+```
+
+### 2. Install the build tools
+
+Install the MSVC x64 tools and Windows SDK from Visual Studio, plus CMake 3.24+, Ninja, Python 3, and the Rust MSVC toolchain with Cargo. The scripts set up SDL3 automatically. The first build needs internet access to fetch dependencies.
+
+### 3. Build and launch
+
+Open PowerShell in the project root and run the commands below in order.
+
+```powershell
+.\scripts\windows\generate.cmd       # Extract the program and generate C code
+.\scripts\windows\build-module.cmd   # Build the game module, be4e.dll
+.\scripts\windows\build.cmd          # Build the runtime, KEY-3DS.exe
+.\Play.cmd
+```
+
+Keep the dump in place after building. The runtime reads game assets from it each time you play. This repository contains no cartridge dump, generated game code, or game DLL.
+
+### 4. Build a portable ZIP
+
+Run [scripts/windows/package.cmd](scripts/windows/package.cmd) to create `local/package/KEY-3DS-win64.zip`. Extract the entire archive and double-click `Play.cmd`. The ZIP includes your personal cartridge dump and game module. Keep it private. Existing saves and settings stay on the build machine.
+
+## Default controls
+
+| 3DS control | Keyboard / mouse |
+| --- | --- |
+| D-pad / Circle Pad | Arrow keys / WASD |
+| A / B / X / Y | K / J / I / U |
+| L / R · ZL / ZR | Q / E · 1 / 3 |
+| Start / Select | Enter / Backspace |
+| Touch screen | Left-click the bottom screen |
+| Toggle fullscreen | F11 |
+
+Saves are stored in `local/run/play/state/games/00040000001d1e00/save/`. Automated replays use separate save directories.
+
+## Testing and development
+
+From the project root, run `.\Play.cmd --check` for a 600-frame title screen check or `.\Play.cmd --stage` for an 8,300-frame replay through the start of the first stage. Logs and screenshots are saved under `local/run/replay-*/`.
+
+When a function entry is missing from the native module, the host falls back to the ARM11 interpreter. During normal play, the first miss creates `local/run/play/arm-misses.tsv` with the address, instruction set, and link register.
+
+Further documentation is in Simplified Chinese.
+
+[Build guide](docs/build/README.md) · [Runtime architecture](docs/architecture/README.md) · [C++ file index](docs/development/README.md) · [Test results](docs/testing/README.md) · [Documentation index](docs/README.md)
+
+## License and credits
+
+This project is derived from [Clockwork](https://github.com/watchmakerers/clockwork/tree/118cdcaee63d2f79b1ee36e2908eb8911e776f04) and is licensed under [GPL-3.0-only](LICENSE). See the [third-party notices](licenses/third-party.txt) for upstream copyright and license terms.

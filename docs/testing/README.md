@@ -1,0 +1,30 @@
+# 回放与验收
+
+在 Windows x64 项目根目录使用 PowerShell。自检通过[回放脚本](../../tests/replay/run.ps1)运行，截图和日志位于 `local/run/replay-*/`。
+
+```powershell
+.\Play.cmd --check   # 600 帧，核对标题和 Begin 按钮
+.\Play.cmd --stage   # 8,300 帧，进入 Patch Castle 并向右移动
+```
+
+脚本检查进程退出码、Vulkan、39,940 个函数、共享字体和末帧文件。还需核对上屏角色位移、场景滚动和下屏 Treasures 栏。回放使用虚拟音频设备，未验证真实音频输出。
+
+2026-12-23，Windows x64、RTX 3060、Vulkan 2× 两项均通过。[标题](../../local/run/replay-20261223-140301-757/frames/scene_0.png) · [关卡起点](../../local/run/replay-20261223-140245-368/frames/scene_76.png) · [向右移动后](../../local/run/replay-20261223-140245-368/frames/scene_82.png) · [日志](../../local/run/replay-20261223-140245-368/boot.log)
+
+## ARM 解释器回退
+
+在 Windows x64 项目根目录构建宿主后，用 PowerShell 运行以下检查。
+
+```powershell
+cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build local\build\host --target check_fallback"
+$env:KEY3DS_INTERPRET_ENTRY='1'
+try { .\Play.cmd --check } finally { Remove-Item Env:KEY3DS_INTERPRET_ENTRY }
+```
+
+[专项测试](../../tests/cpu/fallback.cpp)使用合成指令和模拟函数表。检查普通查表、ARM 与 Thumb 互调、系统调用、寄存器、尾调用、手动设置 LR、日志去重，以及越界、未对齐取指、跨页访问、未定义指令和死循环的退出诊断。第二条检查强制入口 `0x00100000` 使用解释器，要求回放到标题画面，并在回放目录的 `data/arm-misses.tsv` 中看到 `test` 记录。
+
+2026-12-23，Windows x64 的 C++ 解释器专项测试通过，覆盖算术标志、带符号加载、独占读写、单精度和双精度运算及 Thumb 长调用。默认配置的 8,300 帧回放进入 Patch Castle 并确认角色向右移动，期间未发现真实遗漏。[关卡起点](../../local/run/replay-20261223-143622-824/frames/scene_76.png) · [向右移动后](../../local/run/replay-20261223-143622-824/frames/scene_82.png)
+
+## 便携包
+
+2026-12-23，在 Windows x64 上执行[一键打包](../build/README.md#一键打包)，ZIP 校验通过。解压到含中文和空格的独立目录，将测试进程的 PATH 限定为 Windows 和 System32，设置 `KEY3DS_INTERPRET_ENTRY=1` 后在解压目录内执行 `.\Play.cmd --check`。验证了包内 DLL 加载、共享字体、回退日志和 600 帧标题画面。尚未在另一台电脑上验证。

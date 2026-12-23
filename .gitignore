@@ -1,0 +1,25 @@
+# Private inputs, generated title code, builds, preferences, saves and captures.
+/local/
+/build/
+/target/
+/out/
+/.vs/
+/CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+__pycache__/
+*.pyc
+*.obj
+*.pdb
+*.exp
+*.lib
+*.exe
+*.dll
+*.so
+*.dylib
+*.cci
+*.3ds
+*.cia
+*.cxi
+*.sav
+*.log

@@ -1,0 +1,77 @@
+add_library(arm_interpreter STATIC
+    cpu/interpreter/core.cpp
+    cpu/interpreter/arm.cpp
+    cpu/interpreter/thumb.cpp
+    cpu/interpreter/vfp.cpp)
+target_include_directories(arm_interpreter PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(arm_interpreter PRIVATE key3ds_abi)
+target_compile_options(arm_interpreter PRIVATE /fp:precise /utf-8)
+add_executable(key3ds
+    app/main.cpp
+    audio/dsp_hle.cpp
+    common/log.cpp
+    cpu/dispatch.cpp
+    cpu/game_code.cpp
+    frontend/sdl.cpp
+    frontend/settings.cpp
+    game/be4e.cpp
+    hle/apt.cpp
+    hle/cecd.cpp
+    hle/cfg.cpp
+    hle/dsp.cpp
+    hle/err.cpp
+    hle/frd.cpp
+    hle/fs.cpp
+    hle/gsp.cpp
+    hle/hid.cpp
+    hle/offline.cpp
+    hle/ptm.cpp
+    hle/service.cpp
+    hle/shared_font.cpp
+    hle/soc.cpp
+    hle/srv.cpp
+    hle/stubs.cpp
+    hle/uds.cpp
+    hle/y2r.cpp
+    kernel/kernel.cpp
+    kernel/svc.cpp
+    loader/dump.cpp
+    loader/level5.cpp
+    loader/loader.cpp
+    loader/mods.cpp
+    memory/memory.cpp
+    net/air.cpp
+    net/offline.cpp
+    net/relay.cpp
+    platform/platform.cpp
+    platform/windows/font.cpp
+    platform/windows/sha256.cpp
+    video/gpu/gpu.cpp
+    video/lighting.cpp
+    video/pica.cpp
+    video/raster.cpp
+    video/shader.cpp
+    video/texture.cpp
+    video/transfer.cpp
+    video/upscale.cpp
+    video/widescreen.cpp
+)
+target_include_directories(key3ds PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(key3ds PRIVATE arm_ops key3ds_abi arm_interpreter SDL3::SDL3-shared ws2_32 bcrypt gdi32 OneCore)
+target_compile_definitions(key3ds PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+target_compile_options(key3ds PRIVATE /utf-8 /fp:precise /Z7)
+target_link_options(key3ds PRIVATE /DEBUG /INCREMENTAL:NO /STACK:16777216)
+set_target_properties(key3ds PROPERTIES OUTPUT_NAME "KEY-3DS" RUNTIME_OUTPUT_DIRECTORY "${KEY3DS_BIN_DIR}")
+add_custom_command(TARGET key3ds POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SDL3::SDL3-shared>" "$<TARGET_FILE_DIR:key3ds>"
+    VERBATIM)
+
+add_executable(fallback_test EXCLUDE_FROM_ALL
+    ../tests/cpu/fallback.cpp cpu/dispatch.cpp common/log.cpp)
+target_include_directories(fallback_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(fallback_test PRIVATE key3ds_abi arm_interpreter arm_ops)
+target_compile_definitions(fallback_test PRIVATE _CRT_SECURE_NO_WARNINGS)
+add_custom_target(check_fallback
+    COMMAND "${CMAKE_COMMAND}" "-DTEST_EXE=$<TARGET_FILE:fallback_test>"
+            -P "${PROJECT_SOURCE_DIR}/tests/cpu/check.cmake"
+    DEPENDS fallback_test VERBATIM)
