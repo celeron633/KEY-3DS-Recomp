@@ -5,10 +5,10 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-BIN = ROOT / "local/run/bin"
+BIN = ROOT / "build/bin"
 PORTABLE = ROOT / "scripts/windows/portable"
 ROM = ROOT / "local/dumped/Kirby's Extra Epic Yarn.cci"
-OUTPUT = ROOT / "local/package/KEY-3DS-win64.zip"
+OUTPUT = ROOT / "build/package/KEY-3DS-win64.zip"
 
 
 def payload():

@@ -1,11 +1,11 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "exe=%CD%\local\run\bin\KEY-3DS.exe"
+set "exe=%CD%\build\bin\KEY-3DS.exe"
 set "rom=%CD%\local\dumped\Kirby's Extra Epic Yarn.cci"
 if not exist "%exe%" (echo Run scripts\windows\build.cmd first. & exit /b 1)
 if not exist "%rom%" (echo Missing BE4E USA CCI in local\dumped. & exit /b 1)
-if not exist "%CD%\local\run\bin\modules\be4e.dll" (echo Run scripts\windows\build-module.cmd first. & exit /b 1)
+if not exist "%CD%\build\bin\modules\be4e.dll" (echo Run scripts\windows\build-module.cmd first. & exit /b 1)
 set "KEY3DS_HOME=%CD%\local\run\play"
 set "KEY3DS_ASYNC_GPU="
 set "KEY3DS_HIDDEN="

@@ -22,7 +22,7 @@
 .\scripts\windows\package.cmd
 ```
 
-脚本会在缺少 `lookup.c` 时生成游戏代码，增量构建模块和宿主，执行解释器测试。随后[打包程序](../../scripts/package.py)将程序、游戏模块、SDL3、VC++ x64 运行库、卡带镜像、启动脚本、说明和许可放入 `local/package/KEY-3DS-win64.zip`。校验 ZIP 内容后才替换旧包。包内包含个人卡带镜像和生成的游戏代码，请仅供自己使用。
+脚本会在缺少 `lookup.c` 时生成游戏代码，增量构建模块和宿主，执行解释器测试。随后[打包程序](../../scripts/package.py)将程序、游戏模块、SDL3、VC++ x64 运行库、卡带镜像、启动脚本、说明和许可放入 `build/package/KEY-3DS-win64.zip`。校验 ZIP 内容后才替换旧包。包内包含个人卡带镜像和生成的游戏代码，请仅供自己使用。
 
 完整解压到可写目录，双击 `KEY-3DS/Play.cmd`。目标电脑需要 Windows x64 和支持 Vulkan 的显卡驱动。存档位于包内 `data/state/`，回退日志位于 `data/arm-misses.tsv`。脚本不会打包原有存档和设置，更新前请备份解压目录中的 `data/`。在解压后的 `KEY-3DS/` 下运行 `.\Play.cmd --check` 使用独立的 `check/` 目录，并在 600 帧后写出 `title_0.png`。
 
@@ -33,3 +33,14 @@
 Esc 打开设置。用鼠标或 Q / E 切换基本、图形、双屏、按键四页。方向键选择和调整，Enter 确认，S 保存，D 放弃未保存的更改，Esc 保存并关闭。绑定时 Esc 取消，Del 清除选中的绑定，R 恢复默认按键。菜单打开时游戏继续运行，菜单输入不会传给游戏。
 
 存档位于 `local/run/play/state/games/00040000001d1e00/save/`。[自动回放](../testing/README.md)使用独立目录。
+
+## 目录分工
+
+| 目录 | 内容 |
+| --- | --- |
+| `build/bin/` | EXE、SDL3、许可和 `modules/be4e.dll` |
+| `build/host/`、`build/module/` | 宿主和模块的 CMake、Ninja 中间文件 |
+| `build/deps/`、`build/tools/` | 依赖下载、SDL3 SDK 和 Rust 工具构建产物 |
+| `build/package/` | 私人便携版压缩包 |
+| `local/dumped/`、`local/game/` | 私人镜像、提取数据和生成的游戏源码 |
+| `local/run/` | 试玩设置、存档、回放日志和截图 |

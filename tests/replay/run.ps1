@@ -24,7 +24,7 @@ if ($Mode -eq 'stage') {
     $timeout=300
 }
 Write-Host "KEY-3DS $Mode -> $out"
-$p=Start-Process -FilePath "$work\bin\KEY-3DS.exe" -ArgumentList @('--play',('"' + $rom + '"')) -WorkingDirectory $out -WindowStyle Hidden -PassThru -RedirectStandardOutput "$out\out.log" -RedirectStandardError "$out\boot.log"
+$p=Start-Process -FilePath "$root\build\bin\KEY-3DS.exe" -ArgumentList @('--play',('"' + $rom + '"')) -WorkingDirectory $out -WindowStyle Hidden -PassThru -RedirectStandardOutput "$out\out.log" -RedirectStandardError "$out\boot.log"
 $null = $p.Handle
 if (!$p.WaitForExit($timeout*1000)) {
     $p.Kill()

@@ -37,7 +37,7 @@ local/dumped/Kirby's Extra Epic Yarn.cci
 
 ### 4. 打包便携版
 
-运行 [scripts/windows/package.cmd](scripts/windows/package.cmd) 可生成 `local/package/KEY-3DS-win64.zip`。完整解压后双击包内的 `Play.cmd`。ZIP 包含个人卡带镜像和游戏模块，仅供本人使用。已有存档和设置不会打包。详见[打包说明](docs/build/README.md#一键打包)。
+运行 [scripts/windows/package.cmd](scripts/windows/package.cmd) 可生成 `build/package/KEY-3DS-win64.zip`。完整解压后双击包内的 `Play.cmd`。ZIP 包含个人卡带镜像和游戏模块，仅供本人使用。已有存档和设置不会打包。详见[打包说明](docs/build/README.md#一键打包)。
 
 ## 默认操作
 

@@ -5,7 +5,7 @@ from urllib.request import urlopen
 from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[1]
-work = root / "local/run"
+work = root / "build/deps"
 work.mkdir(exist_ok=True, parents=True)
 version = "3.4.16"
 sdk = work / f"SDL3-{version}"
@@ -29,7 +29,7 @@ with ZipFile(archive) as z:
         if not path.exists() or path.read_bytes() != content:
             path.parent.mkdir(exist_ok=True, parents=True)
             path.write_bytes(content)
-dest = work / "bin"
+dest = root / "build/bin"
 dest.mkdir(exist_ok=True)
 copyfile(sdk / "LICENSE.txt", dest / "SDL3-LICENSE.txt")
 copyfile(root / "LICENSE", dest / "LICENSE")

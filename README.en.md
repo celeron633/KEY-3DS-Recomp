@@ -37,7 +37,7 @@ Keep the dump in place after building. The runtime reads game assets from it eac
 
 ### 4. Build a portable ZIP
 
-Run [scripts/windows/package.cmd](scripts/windows/package.cmd) to create `local/package/KEY-3DS-win64.zip`. Extract the entire archive and double-click `Play.cmd`. The ZIP includes your personal cartridge dump and game module. Keep it private. Existing saves and settings stay on the build machine.
+Run [scripts/windows/package.cmd](scripts/windows/package.cmd) to create `build/package/KEY-3DS-win64.zip`. Extract the entire archive and double-click `Play.cmd`. The ZIP includes your personal cartridge dump and game module. Keep it private. Existing saves and settings stay on the build machine.
 
 ## Default controls
 

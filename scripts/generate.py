@@ -7,7 +7,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 local = root / "local"
-tools = local / "build/tools/release"
+tools = root / "build/tools/release"
 rom = local / "dumped/Kirby's Extra Epic Yarn.cci"
 code_hash = "243c7af060fedc05ce78142cab127cef71d9d9c4ee9748f22362dd1a2e6af9aa"
 
@@ -31,7 +31,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     dest = local / "game"
     if args.verify:
-        with tempfile.TemporaryDirectory(dir=local / "build") as temp:
+        with tempfile.TemporaryDirectory(dir=root / "build") as temp:
             generate(Path(temp))
             baseline = hashes(dest / "generated")
             if not baseline or hashes(Path(temp) / "generated") != baseline:

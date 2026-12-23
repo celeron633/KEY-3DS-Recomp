@@ -21,7 +21,7 @@
 Windows x64 构建宿主后，在根目录运行以下命令。测试使用隐藏窗口和独立配置，无需镜像。它检查菜单输入、保存与撤销、按键交换、配置重读和画布恢复。检查 `local/run/osd-test/` 中的截图，确认竖排与横向窗口都能完整显示菜单。
 
 ```powershell
-cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build local\build\host --target check_osd"
+cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build build\host --target check_osd"
 ```
 
 2026-12-23，Windows x64 菜单测试通过，已检查[竖排基本页](../../local/run/osd-test/basic.png)和[横向图形页](../../local/run/osd-test/graphics.png)。键盘和手柄事件由测试程序生成，未用实体手柄验收。集成菜单后的 8,300 帧回放进入 Patch Castle，确认[起点](../../local/run/replay-20261223-152531-542/frames/scene_76.png)和[移动后](../../local/run/replay-20261223-152531-542/frames/scene_82.png)的位置发生变化。
@@ -31,7 +31,7 @@ cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build local\build\host -
 在 Windows x64 项目根目录构建宿主后，用 PowerShell 运行以下检查。测试用固定种子生成 ETC1 和 ETC1A4 纹理，覆盖单列和多列 8×8 图块，要求批量解码的每个 RGBA 像素与软件逐点采样一致。2026-12-23 已通过。
 
 ```powershell
-cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build local\build\host --target check_texture"
+cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build build\host --target check_texture"
 ```
 
 ## ARM 解释器回退
@@ -39,7 +39,7 @@ cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build local\build\host -
 在 Windows x64 项目根目录构建宿主后，用 PowerShell 运行以下检查。
 
 ```powershell
-cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build local\build\host --target check_fallback"
+cmd.exe /d /c "call scripts\windows\msvc.cmd && cmake --build build\host --target check_fallback"
 $env:KEY3DS_INTERPRET_ENTRY='1'
 try { .\Play.cmd --check } finally { Remove-Item Env:KEY3DS_INTERPRET_ENTRY }
 ```
