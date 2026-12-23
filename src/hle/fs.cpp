@@ -1,6 +1,7 @@
 // fs:USER: archives and files. RomFS reads come straight from the player's dump; save data
 // lives in a folder in the user's data directory.
 #include "service.h"
+#include "file_io.h"
 
 #include "loader/dump.h"
 #include "common/log.h"
@@ -94,7 +95,11 @@ std::optional<fs::path> host_path(const fs::path &root, const Path &p) {
 struct OpenHost {
     std::fstream stream;
     fs::path path;
+    std::shared_ptr<file_io::ArchiveWrites> writes;
+    bool writable = false;
     int open_links = 1;
+
+    uint32_t flush() { return writable ? writes->flush(*stream.rdbuf()) : 0; }
 };
 
 struct File : Service {
@@ -105,19 +110,14 @@ struct File : Service {
     File() : Service("fs file") {}
     ~File() override { close_link(); }
 
-    void close_link() {
-        if (closed) return;
+    uint32_t close_link() {
+        if (closed) return 0;
         closed = true;
-        if (shared && --shared->open_links <= 0) shared->stream.close();
-    }
-
-    uint64_t size() {
-        if (romfs) return update ? dump().update_romfs_size() : dump().romfs_size();
-        if (!shared) return 0;
-        shared->stream.flush();
-        std::error_code ec;
-        auto sz = fs::file_size(shared->path, ec);
-        return ec ? 0 : sz;
+        if (!shared || --shared->open_links > 0) return 0;
+        shared->stream.clear(); // a previous short read may have set eofbit
+        errno = 0;
+        shared->stream.close();
+        return shared->stream ? 0 : shared->writes->record(file_io::error());
     }
 
     void handle(Request &req) override {
@@ -150,44 +150,42 @@ struct File : Service {
             break;
         }
         case 0x0803: { // Write(offset, size, flush flags) from a mapped buffer -> bytes written
-            uint64_t offset = uint64_t(req.arg(0)) | (uint64_t(req.arg(1)) << 32);
-            uint32_t len = req.arg(2), desc = req.arg(4), src = req.arg(5);
-            if (romfs || !shared) {
+            if (romfs || !shared || closed) {
                 req.reply(1, 0, ERR_UNSUPPORTED);
                 break;
             }
-            shared->stream.clear();
-            shared->stream.seekp(std::streamoff(offset));
-            shared->stream.write(reinterpret_cast<const char *>(mem::ptr(src)), len);
-            if (req.arg(3) & 1) shared->stream.flush();
-            auto r = req.reply(2, 2);
-            r.push(len);
-            r.push(desc);
-            r.push(src);
+            file_io::write(req, *shared->writes, shared->writable ? shared->stream.rdbuf() : nullptr,
+                           reinterpret_cast<const char *>(mem::ptr(req.arg(5))));
             break;
         }
         case 0x0804: { // GetSize
-            auto r = req.reply(3, 0);
-            r.push64(size());
+            uint32_t result = shared ? shared->flush() : 0;
+            uint64_t size = 0;
+            if (romfs) size = update ? dump().update_romfs_size() : dump().romfs_size();
+            else if (shared && !result) {
+                std::error_code ec;
+                size = fs::file_size(shared->path, ec);
+                if (ec) result = file_io::error(ec.default_error_condition().value());
+            }
+            req.reply(3, 0, result).push64(result ? 0 : size);
             break;
         }
         case 0x0805: { // SetSize(size)
             uint64_t n = uint64_t(req.arg(0)) | (uint64_t(req.arg(1)) << 32);
-            if (!romfs && shared) {
-                shared->stream.flush();
+            uint32_t result = !shared || closed || !shared->writable ? file_io::read_only : shared->flush();
+            if (!result) {
                 std::error_code ec;
                 fs::resize_file(shared->path, n, ec);
+                if (ec) result = file_io::error(ec.default_error_condition().value());
             }
-            req.reply(1, 0);
+            req.reply(1, 0, shared ? shared->writes->record(result) : result);
             break;
         }
         case 0x0808: // Close
-            close_link();
-            req.reply(1, 0);
+            req.reply(1, 0, close_link());
             break;
         case 0x0809: // Flush
-            if (shared) shared->stream.flush();
-            req.reply(1, 0);
+            req.reply(1, 0, shared ? shared->flush() : 0);
             break;
         case 0x080A: // SetPriority
             req.reply(1, 0);
@@ -270,6 +268,7 @@ struct Directory : Service {
 struct Archive {
     uint32_t id;
     fs::path root; // empty for RomFS-backed archives
+    std::shared_ptr<file_io::ArchiveWrites> writes = std::make_shared<file_io::ArchiveWrites>();
 };
 
 // shared extdata holding the system-wide Play Coin count
@@ -401,12 +400,16 @@ struct FsUser : Service {
         bool write = flags & 2, create = flags & 4;
         if (!fs::exists(*p)) {
             if (!create) return ERR_FILE_NOT_FOUND;
-            std::ofstream(*p, std::ios::binary);
+            if (!std::ofstream(*p, std::ios::binary)) return a.writes->record(file_io::error());
         }
         f->shared = std::make_shared<OpenHost>();
         f->shared->path = *p;
+        f->shared->writes = a.writes;
+        f->shared->writable = write;
+        if (write) f->shared->stream.rdbuf()->pubsetbuf(nullptr, 0);
         f->shared->stream.open(*p, std::ios::binary | std::ios::in | (write ? std::ios::out : std::ios::openmode{}));
-        if (!f->shared->stream) return ERR_FILE_NOT_FOUND;
+        if (!f->shared->stream) return write ? a.writes->record(file_io::error()) : ERR_FILE_NOT_FOUND;
+        if (write) a.writes->streams.emplace_back(std::shared_ptr<std::fstream>(f->shared, &f->shared->stream));
         *out = f;
         return kernel::RESULT_OK;
     }
@@ -456,9 +459,11 @@ struct FsUser : Service {
             r.push64(h);
             break;
         }
-        case 0x080D: // ControlArchive(archive, action, ...): action 0 commits save data, already on disk
-            req.reply(1, 0);
+        case 0x080D: { // ControlArchive(archive, action, ...)
+            Archive *a = archive(req.arg(0), req.arg(1));
+            req.reply(1, 0, !a ? kernel::RESULT_INVALID_HANDLE : req.arg(2) == 0 ? a->writes->commit() : 0);
             break;
+        }
         case 0x080E: // CloseArchive(handle)
             archives.erase(uint64_t(req.arg(0)) | (uint64_t(req.arg(1)) << 32));
             req.reply(1, 0);
@@ -531,10 +536,14 @@ struct FsUser : Service {
             } else if (fs::exists(*p)) {
                 result = ERR_ALREADY_EXISTS;
             } else {
-                std::ofstream(*p, std::ios::binary);
-                std::error_code ec;
-                fs::resize_file(*p, size, ec);
-                result = ec ? ERR_PATH_NOT_FOUND : kernel::RESULT_OK;
+                std::ofstream file(*p, std::ios::binary);
+                file.close();
+                result = file ? 0 : a->writes->record(file_io::error());
+                if (!result) {
+                    std::error_code ec;
+                    fs::resize_file(*p, size, ec);
+                    if (ec) result = a->writes->record(file_io::error(ec.default_error_condition().value()));
+                }
             }
             LOG_IPC("fs CreateFile \"%s\" (%llu bytes) -> %08x", path.text().c_str(), (unsigned long long)size,
                     result);
@@ -615,9 +624,10 @@ struct FsUser : Service {
         // checks it against the save. Kept next to the save directory, not inside it.
         case 0x0875: { // SetThisSaveDataSecureValue(?, ?, slot, value lo, value hi, ?)
             uint64_t value = req.arg(3) | (uint64_t(req.arg(4)) << 32);
-            std::ofstream(secure_value_path(req.arg(2)), std::ios::binary)
-                .write(reinterpret_cast<const char *>(&value), sizeof value);
-            req.reply(1, 0);
+            std::ofstream file(secure_value_path(req.arg(2)), std::ios::binary);
+            file.write(reinterpret_cast<const char *>(&value), sizeof value);
+            file.close();
+            req.reply(1, 0, file ? 0 : file_io::error());
             break;
         }
         case 0x086F: { // GetThisSaveDataSecureValue(slot) -> exists, is gamecard, value

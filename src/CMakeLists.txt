@@ -92,6 +92,11 @@ target_link_libraries(dsp_frames_test PRIVATE key3ds_abi)
 target_compile_definitions(dsp_frames_test PRIVATE _CRT_SECURE_NO_WARNINGS)
 add_custom_target(check_dsp_frames COMMAND dsp_frames_test DEPENDS dsp_frames_test VERBATIM)
 
+add_executable(file_io_test EXCLUDE_FROM_ALL ../tests/hle/file_io.cpp)
+target_include_directories(file_io_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(file_io_test PRIVATE key3ds_abi)
+add_custom_target(check_file_io COMMAND file_io_test DEPENDS file_io_test VERBATIM)
+
 add_executable(osd_test EXCLUDE_FROM_ALL ../tests/video/osd.cpp frontend/osd.cpp frontend/settings.cpp)
 target_include_directories(osd_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(osd_test PRIVATE imgui_sdl SDL3::SDL3-shared nlohmann_json::nlohmann_json)
