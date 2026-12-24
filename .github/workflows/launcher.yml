@@ -1,0 +1,38 @@
+name: Windows launcher
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+      - name: Test installer logic
+        run: python tests/installer/test_setup.py
+      - name: Build and verify setup without a cartridge
+        run: python scripts/build.py installer
+      - name: Get commit prefix
+        id: revision
+        shell: pwsh
+        run: |
+          "prefix=$((git rev-parse HEAD).Substring(0, 5))" >> $env:GITHUB_OUTPUT
+      - name: Upload standalone installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: KEY-3DS-Setup-${{ steps.revision.outputs.prefix }}-win64
+          path: build/package/KEY-3DS-Setup.exe
+          if-no-files-found: error
+          compression-level: 0

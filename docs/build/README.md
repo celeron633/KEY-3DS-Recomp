@@ -30,6 +30,24 @@ python scripts/build.py host
 
 使用 `python scripts/build.py verify --rom "D:/Games/BE4E.3ds"` 可在临时目录重新生成 C 源码和头文件，逐个比对已有文件，不修改原有生成结果和镜像路径。
 
+## Windows 图形安装器
+
+在 Windows x64 项目根目录执行以下命令生成单文件安装器，无需卡带。脚本会在 `build/tools/installer-env/` 中安装 PySide6 和 PyInstaller，首次打包需联网。
+
+```text
+python scripts/build.py installer
+```
+
+[Windows launcher 工作流](../../.github/workflows/launcher.yml)支持手动触发、推送到 `master` 和推送 `v*` 标签。测试和打包均不需要卡带。工作流检查包内文件、界面启动、概念图和语言切换后，仅将 `KEY-3DS-Setup.exe` 上传为 Actions 构件，不自动发布 Release。下载文件名为 `KEY-3DS-Setup-xxxxx-win64.zip`，其中 `xxxxx` 是本次构建的 Git 提交哈希前 5 位。
+
+双击 `build/package/KEY-3DS-Setup.exe`，界面默认英文，右上角可切换简体中文。选择自己导出的已解密美版 `.cci` 或 `.3ds` 文件。默认输出框为 `%USERPROFILE%\Games`，游戏写入其下的 `KEY-3DS` 子目录。若该目录本身已是游戏目录，则原地更新。手动选择其他空目录或已有的 KEY-3DS 目录时，游戏直接安装到所选位置。更新前请关闭游戏。安装器先检查解密状态和 Title ID，再校验解压后的程序哈希。失败时会展开日志，可复制编译输出和错误详情。
+
+制作安装器时，C++ 宿主已编译为 `KEY-3DS.exe`。安装器内置宿主、`ctrx.exe`、`recomp.exe` 和模块所需的两个 C 文件、两个头文件及 CMake 配置，不含卡带、生成代码或 `be4e.dll`。安装时在本机从卡带生成 C 代码并编译游戏模块，结束后清理中间文件。目标电脑无需安装 Python、Rust 或 VS。首次安装会联网下载并校验 LLVM-MinGW、CMake 和 Ninja，缓存在 `%LOCALAPPDATA%/KEY-3DS-Setup/build/tools/`。后续安装可复用缓存。
+
+安装完成后，可点击“启动游戏”或从游戏目录运行 `KEY-3DS.exe`。目录中只写入运行程序、游戏模块、SDL3、卡带副本、说明和许可。更新保留整个 `data/`，包括存档和设置。若旧设置指定了 `game.rom`，游戏仍优先读取该路径。输出目录包含个人镜像和游戏代码，请仅供本人使用。
+
+使用 `python tests/installer/test_setup.py` 可在 Windows x64 上检查镜像识别、目录冲突、更新和失败回滚，无需真实镜像。
+
 ## 一键打包
 
 ```text

@@ -14,6 +14,8 @@
 
 ## 快速开始
 
+制作图形安装器时，用 Python 3.12 或更高版本在项目根目录运行 `python scripts/build.py installer` 生成 `build/package/KEY-3DS-Setup.exe`。[GitHub Actions](.github/workflows/launcher.yml) 可在没有镜像的情况下生成同一安装器。双击后选择已解密的美版卡带和输出目录。详见[图形安装器](docs/build/README.md#windows-图形安装器)。
+
 已有本机构建时，双击 `build/bin/KEY-3DS.exe` 即可试玩。首次构建请按以下步骤操作。
 
 ### 1. 准备卡带镜像

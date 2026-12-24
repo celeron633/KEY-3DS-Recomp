@@ -3,18 +3,25 @@ import tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-ROOT = Path(__file__).resolve().parents[1]
+from bootstrap import ROOT
+
 BIN = ROOT / "build/bin"
 PORTABLE = ROOT / "scripts/windows/portable"
 OUTPUT = ROOT / "build/package/KEY-3DS-win64.zip"
 
 
-def payload(rom: Path):
+def runtime_files():
     files = {name: BIN / name for name in (
-        "KEY-3DS.exe", "modules/be4e.dll", "SDL3.dll",
+        "KEY-3DS.exe", "SDL3.dll",
         "LICENSE", "LLVM-LICENSE.txt", "SDL3-LICENSE.txt", "IMGUI-LICENSE.txt", "JSON-LICENSE.txt", "THIRD-PARTY.txt",
     )}
     files["README.txt"] = PORTABLE / "README.txt"
+    return files
+
+
+def payload(rom: Path):
+    files = runtime_files()
+    files["modules/be4e.dll"] = BIN / "modules/be4e.dll"
     files["game" + rom.suffix.lower()] = rom
     for path in files.values():
         if not path.is_file() or not path.stat().st_size:
