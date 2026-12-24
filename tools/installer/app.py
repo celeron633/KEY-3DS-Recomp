@@ -315,29 +315,66 @@ class Window(Linen):
             event.ignore()
 
 
+def self_test(window, log):
+    def check(name, actual, expected):
+        log(f"{name}: {actual!r}")
+        if actual != expected:
+            raise AssertionError(f"{name}: expected {expected!r}, got {actual!r}")
+
+    window.ensurePolished()
+    window.layout().activate()
+    check("Window rendered", not window.grab().isNull(), True)
+    check("Banner loaded", not window.banner.art.isNull(), True)
+    check("Default folder", window.paths[1].text(), str(GAMES))
+    check("Default language", window.languages.checkedId(), 0)
+    check("Shortcut enabled", window.shortcut.isChecked(), True)
+    window.shortcut.click()
+    window.languages.button(1).click()
+    check("Shortcut choice preserved", window.shortcut.isChecked(), False)
+    check("Chinese shortcut label", window.shortcut.text(), "创建桌面快捷方式")
+    check("Chinese install label", window.action.text(), "安装游戏")
+
+    with TemporaryDirectory() as temp:
+        out = ROOT / "build/bin"
+        expected = out / "KEY-3DS.exe"
+        log(f"Creating shortcut for {expected}")
+        link = create_shortcut(out, Path(temp))
+        target = QFile(link.as_posix()).symLinkTarget()
+        log(f"Shortcut target: {target!r}")
+        # Windows Shell may expand the runner's 8.3 temp path to its long name.
+        if not target or not expected.samefile(target):
+            raise AssertionError(f"Shortcut points to {target!r}, expected {expected}")
+
+
+def main():
+    testing = sys.argv[1:] == ["--self-test"]
+
+    def log(message):
+        # The windowed PyInstaller executable has no stdout or stderr.
+        if testing and os.environ.get("KEY3DS_SELF_TEST_LOG"):
+            with Path(os.environ["KEY3DS_SELF_TEST_LOG"]).open("a", encoding="utf-8") as report:
+                print(message, file=report)
+        elif sys.stderr:
+            print(message, file=sys.stderr)
+
+    try:
+        if testing:
+            log(f"Initializing Qt with Python {sys.version}")
+        app = QApplication(sys.argv)
+        app.setStyle("Fusion")
+        app.setStyleSheet(STYLE)
+        window = Window()
+        if testing:
+            self_test(window, log)
+            return 0
+        window.show()
+        return app.exec()
+    except Exception:
+        if not testing:
+            raise
+        log(traceback.format_exc())
+        return 1
+
+
 if __name__ == "__main__":
-    app = QApplication(sys.argv)
-    app.setStyle("Fusion")
-    app.setStyleSheet(STYLE)
-    window = Window()
-    if sys.argv[1:] == ["--self-test"]:
-        window.ensurePolished()
-        window.layout().activate()
-        if window.grab().isNull():
-            sys.exit(1)
-        if window.banner.art.isNull() or window.paths[1].text() != str(GAMES) or window.languages.checkedId() != 0:
-            sys.exit(1)
-        if not window.shortcut.isChecked():
-            sys.exit(1)
-        window.shortcut.click()
-        window.languages.button(1).click()
-        if window.shortcut.isChecked() or window.shortcut.text() != "创建桌面快捷方式":
-            sys.exit(1)
-        with TemporaryDirectory() as temp:
-            out = ROOT / "build/bin"
-            link = create_shortcut(out, Path(temp))
-            if Path(QFile(link.as_posix()).symLinkTarget()) != out / "KEY-3DS.exe":
-                sys.exit(1)
-        sys.exit(0 if window.action.text() == "安装游戏" else 1)
-    window.show()
-    sys.exit(app.exec())
+    sys.exit(main())

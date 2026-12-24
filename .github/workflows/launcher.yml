@@ -34,6 +34,10 @@ jobs:
       - name: Test installer logic
         run: python tests/installer/test_setup.py
       - name: Build and verify setup without a cartridge
+        # Older release tags compare shortcut paths literally. Avoid the profile's short temp alias.
+        env:
+          TMP: ${{ runner.temp }}
+          TEMP: ${{ runner.temp }}
         run: python scripts/build.py installer
       - name: Get commit prefix
         id: revision

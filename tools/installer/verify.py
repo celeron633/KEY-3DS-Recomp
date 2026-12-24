@@ -1,4 +1,5 @@
 """Verify the final single-file executable from the packaging environment."""
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -23,7 +24,14 @@ def verify(exe):
                 or file.is_relative_to("build/bin/captures") or file.is_relative_to("local")):
             raise SystemExit(f"Unexpected setup file: {file}")
     with TemporaryDirectory(dir=exe.parents[1]) as work:
-        subprocess.run([exe, "--self-test"], cwd=work, check=True, timeout=60)
+        report = Path(work) / "self-test.log"
+        env = dict(os.environ, KEY3DS_SELF_TEST_LOG=str(report))
+        try:
+            subprocess.run([exe, "--self-test"], cwd=work, env=env, check=True, timeout=60)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            details = report.read_text(encoding="utf-8") if report.exists() else "No self-test log was created."
+            print(details, file=sys.stderr, flush=True)
+            raise
     print(f"Verified {exe.name} ({exe.stat().st_size / 1048576:.1f} MiB)")
 
 
