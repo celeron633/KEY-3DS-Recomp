@@ -2,11 +2,12 @@
 import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import traceback
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import QFile, QStandardPaths, Qt, QThread, Signal
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QFileDialog, QFrame, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
                                QLineEdit, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout)
 
 if not getattr(sys, "frozen", False):
@@ -22,6 +23,24 @@ ACTIONS = {
     "failed": Text("Try again", "重试安装"),
     "done": Text("Play game", "启动游戏"),
 }
+
+
+def create_shortcut(out, desktop):
+    if not desktop.is_absolute() or not desktop.is_dir():
+        raise OSError(f"Desktop unavailable: {desktop}")
+    exe = out / "KEY-3DS.exe"
+    if not exe.is_file():
+        raise FileNotFoundError(exe)
+    link = desktop / "KEY-3DS.lnk"
+    if link.exists() and Path(QFile(link.as_posix()).symLinkTarget()).name.lower() != "key-3ds.exe":
+        raise FileExistsError(f"Unrelated desktop item: {link}")
+    with TemporaryDirectory(dir=desktop) as temp:
+        staged = Path(temp) / link.name
+        source = QFile(exe.as_posix())
+        if not source.link(staged.as_posix()):
+            raise OSError(f"{link}: {source.errorString()}")
+        staged.replace(link)
+    return link
 
 
 def label(name):
@@ -133,7 +152,12 @@ class Window(Linen):
             field.textChanged.connect(self.reset_action)
         self.hint = label("hint")
         self.hint.setWordWrap(True)
-        form.addWidget(self.hint)
+        options = QHBoxLayout()
+        options.addWidget(self.hint, 1)
+        self.shortcut = QCheckBox()
+        self.shortcut.setChecked(True)
+        options.addWidget(self.shortcut)
+        form.addLayout(options)
         layout.addWidget(card)
         status = QHBoxLayout()
         self.status = label("status")
@@ -178,6 +202,7 @@ class Window(Linen):
         self.edition.setText(self.t("BE4E   /   USA   /   Windows x64", "BE4E   /   美版   /   Windows x64"))
         self.labels[0].setText(self.t("Cartridge image", "卡带镜像"))
         self.labels[1].setText(self.t("Install location", "游戏输出目录"))
+        self.shortcut.setText(self.t("Create desktop shortcut", "创建桌面快捷方式"))
         self.paths[0].setPlaceholderText(self.t("Choose a decrypted US .cci or .3ds file", "选择已解密的美版 .cci 或 .3ds 文件"))
         self.paths[1].setPlaceholderText(self.t("Choose a game folder", "选择游戏目录"))
         for field, button, caption in zip(self.paths, self.buttons, self.labels):
@@ -195,6 +220,7 @@ class Window(Linen):
         if Path(self.paths[1].text().strip().strip('"')) == GAMES and not (GAMES / "KEY-3DS.exe").is_file():
             self.hint.setText(self.t("Game folder   ", "游戏目录   ") + str(GAMES / "KEY-3DS"))
         self.action.setText(self.t(*ACTIONS[self.state]))
+        self.shortcut.setEnabled(self.state in ("ready", "failed"))
         self.folder.setVisible(self.state == "done")
         self.status.setStyleSheet("color: #a33351" if self.state == "failed" else "")
         self.status.setText(self.t(*self.message))
@@ -271,6 +297,16 @@ class Window(Linen):
             self.details.setChecked(True)
         else:
             self.state = "done"
+            if self.shortcut.isChecked():
+                try:
+                    desktop = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DesktopLocation)
+                    link = create_shortcut(self.worker.out, Path(desktop))
+                    self.log.appendPlainText(f"Desktop shortcut: {link}")
+                except OSError:
+                    self.message = Text("Game installed, but the desktop shortcut could not be created. See the log.",
+                                        "游戏已安装，但桌面快捷方式创建失败。请查看日志。")
+                    self.log.appendPlainText(traceback.format_exc())
+                    self.details.setChecked(True)
         self.refresh()
 
     def closeEvent(self, event):
@@ -291,7 +327,17 @@ if __name__ == "__main__":
             sys.exit(1)
         if window.banner.art.isNull() or window.paths[1].text() != str(GAMES) or window.languages.checkedId() != 0:
             sys.exit(1)
+        if not window.shortcut.isChecked():
+            sys.exit(1)
+        window.shortcut.click()
         window.languages.button(1).click()
+        if window.shortcut.isChecked() or window.shortcut.text() != "创建桌面快捷方式":
+            sys.exit(1)
+        with TemporaryDirectory() as temp:
+            out = ROOT / "build/bin"
+            link = create_shortcut(out, Path(temp))
+            if Path(QFile(link.as_posix()).symLinkTarget()) != out / "KEY-3DS.exe":
+                sys.exit(1)
         sys.exit(0 if window.action.text() == "安装游戏" else 1)
     window.show()
     sys.exit(app.exec())

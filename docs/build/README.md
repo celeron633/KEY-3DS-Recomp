@@ -44,7 +44,7 @@ python scripts/build.py installer
 
 制作安装器时，C++ 宿主已编译为 `KEY-3DS.exe`。安装器内置宿主、`ctrx.exe`、`recomp.exe` 和模块所需的两个 C 文件、两个头文件及 CMake 配置，不含卡带、生成代码或 `be4e.dll`。安装时在本机从卡带生成 C 代码并编译游戏模块，结束后清理中间文件。目标电脑无需安装 Python、Rust 或 VS。首次安装会联网下载并校验 LLVM-MinGW、CMake 和 Ninja，缓存在 `%LOCALAPPDATA%/KEY-3DS-Setup/build/tools/`。后续安装可复用缓存。
 
-安装完成后，可点击“启动游戏”或从游戏目录运行 `KEY-3DS.exe`。目录中只写入运行程序、游戏模块、SDL3、卡带副本、说明和许可。更新保留整个 `data/`，包括存档和设置。若旧设置指定了 `game.rom`，游戏仍优先读取该路径。输出目录包含个人镜像和游戏代码，请仅供本人使用。
+“创建桌面快捷方式”默认勾选，安装成功后会在当前用户的桌面创建指向游戏程序的 `KEY-3DS.lnk`。取消勾选会保留已有快捷方式。安装完成后，可点击“启动游戏”或从游戏目录运行 `KEY-3DS.exe`。目录中只写入运行程序、游戏模块、SDL3、卡带副本、说明和许可。更新保留整个 `data/`，包括存档和设置。若旧设置指定了 `game.rom`，游戏仍优先读取该路径。输出目录包含个人镜像和游戏代码，请仅供本人使用。
 
 使用 `python tests/installer/test_setup.py` 可在 Windows x64 上检查镜像识别、目录冲突、更新和失败回滚，无需真实镜像。
 
