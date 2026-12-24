@@ -4,7 +4,15 @@
 
 ## 首次构建
 
-需要 Visual Studio 的 MSVC x64 和 Windows SDK、CMake 3.24+、Ninja、Python 3、Rust MSVC 与 Cargo。[构建脚本](../../scripts/build.py)会准备 SDL3 3.4.16、Dear ImGui 1.92.5 和 nlohmann/json 3.12.0，首次下载依赖需要联网。
+预装 Python 3.12 或更高版本即可。首次构建需要联网，无需安装 Visual Studio、Windows SDK 或 rustup。[构建脚本](../../scripts/build.py)会按需准备依赖。也可以先在项目根目录运行以下命令，一次下载齐全，无需镜像。
+
+```text
+python scripts/bootstrap.py
+```
+
+[依赖清单](../../scripts/packages.json)固定各下载包的地址和 SHA-256。脚本将 LLVM-MinGW、CMake、Ninja、SDL3、Dear ImGui 和 nlohmann/json 放在 `build/tools/`。Rust GNU 工具链和 Cargo 位于 `build/tools/rust/`，使用 Rust 自带的链接器。Cargo 按 `Cargo.lock` 预取依赖到 `build/tools/cargo-home/`。环境变量只对本次运行及其子进程生效。只构建宿主或已有生成代码的模块时无需 Rust。
+
+在 Windows x64 上已用仅含 Windows 系统目录的 PATH 验证宿主、模块、代码生成比对和独立测试。准备完成后，可离线执行构建命令。
 
 ```text
 python scripts/build.py --rom "D:/Games/BE4E.3ds"
@@ -28,7 +36,7 @@ python scripts/build.py host
 python scripts/build.py package --rom "D:/Games/BE4E.3ds"
 ```
 
-脚本从指定镜像生成代码，增量构建模块和宿主，执行解释器测试。随后[打包程序](../../scripts/package.py)将程序、游戏模块、SDL3、VC++ x64 运行库、卡带镜像、说明和许可放入 `build/package/KEY-3DS-win64.zip`。校验 ZIP 内容后才替换旧包。包内包含个人卡带镜像和生成的游戏代码，请仅供自己使用。
+脚本从指定镜像生成代码，增量构建模块和宿主，执行解释器测试。随后[打包程序](../../scripts/package.py)将程序、游戏模块、SDL3、卡带镜像、说明和许可放入 `build/package/KEY-3DS-win64.zip`。校验 ZIP 内容后才替换旧包。包内包含个人卡带镜像和生成的游戏代码，请仅供自己使用。
 
 完整解压到可写目录，双击 `KEY-3DS/KEY-3DS.exe`。目标电脑需要 Windows x64 和支持 Vulkan 的显卡驱动。存档位于包内 `data/state/`，回退日志位于 `data/arm-misses.tsv`。脚本不会打包原有存档和设置，更新前请备份解压目录中的 `data/`。便携版默认读取 EXE 同目录的 `game.cci` 或 `game.3ds`，配置位于 `data/settings.json`。
 
@@ -76,8 +84,8 @@ Esc 打开设置。用鼠标或 Q / E 切换基本、图形、双屏、按键四
 | 目录 | 内容 |
 | --- | --- |
 | `build/bin/` | EXE、`rom.path`、SDL3、许可和 `modules/be4e.dll` |
-| `build/host/`、`build/module/` | 宿主和模块的 CMake、Ninja 中间文件 |
-| `build/deps/`、`build/tools/` | 依赖下载、SDL3 SDK 和 Rust 工具构建产物 |
+| `build/llvm/host/`、`build/llvm/module/` | LLVM-MinGW 宿主和模块的 CMake、Ninja 中间文件 |
+| `build/tools/` | 编译工具链、第三方库、Cargo 缓存和 Rust 工具构建产物 |
 | `build/package/` | 私人便携版压缩包 |
 | `build/game/` | 提取数据和生成的游戏源码 |
 | `build/bin/data/` | 试玩设置、存档、主机标识和 ARM 回退记录 |

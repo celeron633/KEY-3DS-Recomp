@@ -1,0 +1,42 @@
+{
+    "cmake": {
+        "url": "https://github.com/Kitware/CMake/releases/download/v4.5.0/cmake-4.5.0-windows-x86_64.zip",
+        "sha256": "301b1728317ccd84e984b02e366a8293735bc5ac618757d3d8f58b578f062411"
+    },
+    "ninja": {
+        "url": "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip",
+        "sha256": "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65"
+    },
+    "llvm-mingw": {
+        "url": "https://github.com/mstorsjo/llvm-mingw/releases/download/20261104/llvm-mingw-20261104-ucrt-x86_64.zip",
+        "sha256": "552191b5754c49a5a20723276a6fc56541ea1922c4c50b7b669022333fc1b40f"
+    },
+    "rustc": {
+        "url": "https://static.rust-lang.org/dist/2025-12-11/rustc-1.92.0-x86_64-pc-windows-gnu.tar.xz",
+        "sha256": "fa0cbdf49f267f316433f054ca99951177827d0d406ddbaba9a0bbdcb093b56d"
+    },
+    "rust-std": {
+        "url": "https://static.rust-lang.org/dist/2025-12-11/rust-std-1.92.0-x86_64-pc-windows-gnu.tar.xz",
+        "sha256": "d4043304ef0e4792fb79a1153cbeca41308aac37cb1af3aa6bc3f0bb6d2276e1"
+    },
+    "rust-mingw": {
+        "url": "https://static.rust-lang.org/dist/2025-12-11/rust-mingw-1.92.0-x86_64-pc-windows-gnu.tar.xz",
+        "sha256": "2487737162915cf6f5addec5e3c472ed89e801bf163c6f6733d87806af44294e"
+    },
+    "cargo": {
+        "url": "https://static.rust-lang.org/dist/2025-12-11/cargo-1.92.0-x86_64-pc-windows-gnu.tar.xz",
+        "sha256": "962e0350346b417719cc36db333424a03e368d602fb411676c901f15487ea29c"
+    },
+    "sdl3": {
+        "url": "https://github.com/libsdl-org/SDL/releases/download/release-3.4.16/SDL3-devel-3.4.16-mingw.zip",
+        "sha256": "9828bb735cf8a007bcf0ac5aa9f01f3fcb54b7ca67c932e775c905c5d5053a60"
+    },
+    "imgui": {
+        "url": "https://codeload.github.com/ocornut/imgui/tar.gz/refs/tags/v1.92.5",
+        "sha256": "0eb50fe9aeba1a51f96b5843c7f630a32ed2e9362d693c61b87e4fa870cf826d"
+    },
+    "json": {
+        "url": "https://codeload.github.com/nlohmann/json/tar.gz/refs/tags/v3.12.0",
+        "sha256": "4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187"
+    }
+}

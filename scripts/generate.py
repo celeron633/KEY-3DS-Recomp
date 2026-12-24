@@ -1,30 +1,19 @@
 """Build the Rust tools and run ctrx and recomp for the supported BE4E dump."""
 from hashlib import sha256
-import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
-TOOLS = ROOT / "build/tools"
+from bootstrap import ROOT, TOOLS, prepare
+
 GAME = ROOT / "build/game"
 CODE_HASH = "243c7af060fedc05ce78142cab127cef71d9d9c4ee9748f22362dd1a2e6af9aa"
 
 
 def build_tools():
-    env = os.environ.copy()
-    cargo = shutil.which("cargo")
-    if not cargo:
-        deps = ROOT / "build/deps"
-        rust = deps / "rust/bin"
-        cargo = rust / "cargo.exe"
-        if not cargo.is_file():
-            raise SystemExit("Install Rust with the x64 MSVC toolchain and Cargo.")
-        env["PATH"] = str(rust) + os.pathsep + env["PATH"]
-        env.setdefault("CARGO_HOME", str(deps / "cargo"))
-    subprocess.run([cargo, "build", "--release", "--locked", "--target-dir", TOOLS],
-                   cwd=ROOT, env=env, check=True)
+    prepare("rust")
+    subprocess.run([TOOLS / "rust/bin/cargo.exe", "build", "--release", "--frozen", "--target-dir", TOOLS],
+                   cwd=ROOT, check=True)
 
 
 def emit(rom: Path, dest: Path):
@@ -61,11 +50,9 @@ def generate(rom: Path, verify: bool = False):
 if __name__ == "__main__":
     import argparse
     from cartridge import cartridge
-    from windows import msvc
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rom", required=True, type=cartridge)
     parser.add_argument("--verify", action="store_true", help="Compare with the existing C and headers")
     args = parser.parse_args()
-    msvc.configure()
     generate(args.rom, verify=args.verify)

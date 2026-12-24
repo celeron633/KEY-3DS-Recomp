@@ -9,7 +9,7 @@
 
 ## 构建与运行
 
-在 Windows x64 上安装 MSVC、Windows SDK、CMake 3.24+、Ninja、Python 3、Rust MSVC 工具链和 Cargo。在项目根目录执行以下命令，将示例路径换成自己导出的已解密美版 BE4E 镜像（`.cci` 或 `.3ds`），不叠加更新包。
+在 Windows x64 上安装 Python 3.12 或更高版本。首次构建自动下载依赖到 `build/tools/`，也可用 `python scripts/bootstrap.py` 提前下载。在项目根目录执行以下命令，将示例路径换成自己导出的已解密美版 BE4E 镜像（`.cci` 或 `.3ds`），不叠加更新包。
 
 ```text
 python scripts/build.py --rom "D:/Games/BE4E.3ds"

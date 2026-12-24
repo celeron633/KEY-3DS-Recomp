@@ -1,3 +1,6 @@
+# VirtualAlloc2 and MapViewOfFile3 require Windows 10 version 1803.
+add_compile_definitions(_WIN32_WINNT=0x0A00 NTDDI_VERSION=NTDDI_WIN10_RS4)
+
 add_library(arm_interpreter STATIC
     cpu/interpreter/core.cpp
     cpu/interpreter/arm.cpp
@@ -5,7 +8,6 @@ add_library(arm_interpreter STATIC
     cpu/interpreter/vfp.cpp)
 target_include_directories(arm_interpreter PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(arm_interpreter PRIVATE key3ds_abi)
-target_compile_options(arm_interpreter PRIVATE /fp:precise /utf-8)
 add_executable(key3ds
     app/main.cpp
     app/icon.rc
@@ -62,10 +64,10 @@ add_executable(key3ds
 set_source_files_properties(app/icon.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/app/KEY-3DS.ico")
 target_include_directories(key3ds PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(key3ds PRIVATE imgui_sdl arm_ops key3ds_abi arm_interpreter SDL3::SDL3-shared
-    nlohmann_json::nlohmann_json ws2_32 bcrypt gdi32 OneCore)
+    nlohmann_json::nlohmann_json ws2_32 bcrypt gdi32 onecore)
 target_compile_definitions(key3ds PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
-target_compile_options(key3ds PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/utf-8;/fp:precise;/Z7>")
-target_link_options(key3ds PRIVATE /DEBUG /INCREMENTAL:NO /STACK:16777216)
+target_compile_options(key3ds PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-g;-gcodeview>")
+target_link_options(key3ds PRIVATE -municode -Wl,--stack,16777216 -Wl,--pdb=KEY-3DS.pdb)
 set_target_properties(key3ds PROPERTIES OUTPUT_NAME "KEY-3DS" RUNTIME_OUTPUT_DIRECTORY "${KEY3DS_BIN_DIR}")
 add_custom_command(TARGET key3ds POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SDL3::SDL3-shared>" "$<TARGET_FILE_DIR:key3ds>"
@@ -110,7 +112,6 @@ add_custom_target(check_save_store
 add_executable(osd_test EXCLUDE_FROM_ALL ../tests/video/osd.cpp frontend/osd.cpp frontend/settings.cpp)
 target_include_directories(osd_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(osd_test PRIVATE imgui_sdl SDL3::SDL3-shared nlohmann_json::nlohmann_json)
-target_compile_options(osd_test PRIVATE /utf-8)
 add_custom_target(check_osd
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SDL3::SDL3-shared>" "$<TARGET_FILE_DIR:osd_test>"
     COMMAND osd_test "${PROJECT_SOURCE_DIR}/build/run"

@@ -22,7 +22,7 @@
 
 ### 2. 安装构建工具
 
-在 Windows x64 上安装 Visual Studio 的 MSVC x64 工具和 Windows SDK，以及 CMake 3.24+、Ninja、Python 3、Rust MSVC 和 Cargo。脚本会自动准备 SDL3、Dear ImGui 和 nlohmann/json，首次下载依赖需要联网。
+Windows x64 只需预装 Python 3.12 或更高版本。首次构建会联网下载 LLVM-MinGW、CMake、Ninja、Rust GNU、Cargo 和所需库到 `build/tools/`，无需安装 Visual Studio 或 Windows SDK。也可以在项目根目录运行 `python scripts/bootstrap.py`，提前下载全部依赖，无需镜像。
 
 ### 3. 构建与启动
 

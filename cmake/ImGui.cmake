@@ -1,10 +1,4 @@
-include(FetchContent)
-FetchContent_Declare(imgui
-    URL https://codeload.github.com/ocornut/imgui/tar.gz/refs/tags/v1.92.5
-    URL_HASH SHA256=0eb50fe9aeba1a51f96b5843c7f630a32ed2e9362d693c61b87e4fa870cf826d
-    DOWNLOAD_DIR "${PROJECT_SOURCE_DIR}/build/deps"
-    DOWNLOAD_NAME imgui-1.92.5.tar.gz)
-FetchContent_MakeAvailable(imgui)
+set(imgui_SOURCE_DIR "${KEY_TOOLS}/imgui")
 
 add_library(imgui_sdl STATIC
     ${imgui_SOURCE_DIR}/imgui.cpp

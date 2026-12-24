@@ -12,7 +12,7 @@ endif()
 add_library(be4e MODULE module.c "${KEY3DS_GENERATED_DIR}/lookup.c" ${chunks})
 target_include_directories(be4e PRIVATE "${KEY3DS_GENERATED_DIR}")
 target_link_libraries(be4e PRIVATE key3ds_abi arm_ops)
-target_compile_options(be4e PRIVATE /fp:precise /w)
+target_compile_options(be4e PRIVATE -w)
 set_target_properties(be4e PROPERTIES
     PREFIX ""
     LIBRARY_OUTPUT_DIRECTORY "${KEY3DS_BIN_DIR}/modules"

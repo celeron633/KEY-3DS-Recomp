@@ -22,7 +22,7 @@ Use your own decrypted US cartridge dump (`CTR-P-BE4E`) without updates. Check t
 
 ### 2. Install the build tools
 
-On Windows x64, install the MSVC x64 tools and Windows SDK from Visual Studio, plus CMake 3.24+, Ninja, Python 3, and the Rust MSVC toolchain with Cargo. The scripts set up SDL3, Dear ImGui and nlohmann/json automatically. The first build needs internet access to fetch dependencies.
+On Windows x64, install Python 3.12 or newer. The first build downloads LLVM-MinGW, CMake, Ninja, Rust (GNU), Cargo and the required libraries into `build/tools/`. Visual Studio and the Windows SDK are unnecessary. To prefetch everything without a cartridge, run `python scripts/bootstrap.py` from the project root.
 
 ### 3. Build and launch
 

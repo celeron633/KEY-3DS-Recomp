@@ -1,5 +1,4 @@
 """Build a private, portable Windows ZIP from an explicit list of release files."""
-import os
 import tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -13,16 +12,8 @@ OUTPUT = ROOT / "build/package/KEY-3DS-win64.zip"
 def payload(rom: Path):
     files = {name: BIN / name for name in (
         "KEY-3DS.exe", "modules/be4e.dll", "SDL3.dll",
-        "LICENSE", "SDL3-LICENSE.txt", "IMGUI-LICENSE.txt", "JSON-LICENSE.txt", "THIRD-PARTY.txt",
+        "LICENSE", "LLVM-LICENSE.txt", "SDL3-LICENSE.txt", "IMGUI-LICENSE.txt", "JSON-LICENSE.txt", "THIRD-PARTY.txt",
     )}
-    redist = os.environ.get("VCToolsRedistDir")
-    if not redist:
-        raise SystemExit("Install the MSVC x64 redistributable files or set VCToolsRedistDir.")
-    crt = list((Path(redist) / "x64").glob("Microsoft.VC*.CRT"))
-    if len(crt) != 1:
-        raise SystemExit(f"Expected one x64 MSVC CRT directory in {redist}")
-    for name in ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
-        files[name] = crt[0] / name
     files["README.txt"] = PORTABLE / "README.txt"
     files["game" + rom.suffix.lower()] = rom
     for path in files.values():
@@ -56,10 +47,8 @@ def package(rom: Path):
 if __name__ == "__main__":
     import argparse
     from cartridge import cartridge
-    from windows import msvc
 
     parser = argparse.ArgumentParser(description="Package existing binaries. Use build.py package for a full build.")
     parser.add_argument("--rom", required=True, type=cartridge)
     args = parser.parse_args()
-    msvc.configure()
     package(args.rom)
