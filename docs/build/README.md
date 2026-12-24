@@ -38,7 +38,9 @@ python scripts/build.py host
 python scripts/build.py installer
 ```
 
-[Windows launcher 工作流](../../.github/workflows/launcher.yml)支持手动触发、推送到 `master` 和推送 `v*` 标签。测试和打包均不需要卡带。工作流检查包内文件、界面启动、概念图和语言切换后，仅将 `KEY-3DS-Setup.exe` 上传为 Actions 构件，不自动发布 Release。下载文件名为 `KEY-3DS-Setup-xxxxx-win64.zip`，其中 `xxxxx` 是本次构建的 Git 提交哈希前 5 位。
+[Windows launcher 工作流](../../.github/workflows/launcher.yml)在推送到 `master`、推送 `v*` 标签、发布 Release 或手动触发时构建安装器。Windows 构建和测试无需卡带。下载文件名为 `KEY-3DS-Setup-xxxxx-win64.zip`，其中 `xxxxx` 是本次构建的 Git 提交哈希前 5 位。ZIP 仅含 `KEY-3DS-Setup.exe`。
+
+发布正式版或预发布版后，工作流会自动将本次构建的 ZIP 附加到该 Release 的 Assets，保留已有同名附件。只推送标签不会创建 Release。若需给旧版本补传，在 Actions → Windows launcher → Run workflow 中选择 `master`，填写已有 Release 的标签（例如 `v0.1`）。工作流会检出该标签的源码进行构建。留空时只生成 Actions 构件。
 
 双击 `build/package/KEY-3DS-Setup.exe`，界面默认英文，右上角可切换简体中文。选择自己导出的已解密美版 `.cci` 或 `.3ds` 文件。默认输出框为 `%USERPROFILE%\Games`，游戏写入其下的 `KEY-3DS` 子目录。若该目录本身已是游戏目录，则原地更新。手动选择其他空目录或已有的 KEY-3DS 目录时，游戏直接安装到所选位置。更新前请关闭游戏。安装器先检查解密状态和 Title ID，再校验解压后的程序哈希。失败时会展开日志，可复制编译输出和错误详情。
 
