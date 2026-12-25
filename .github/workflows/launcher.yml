@@ -1,4 +1,4 @@
-name: Windows launcher
+name: Launcher
 
 on:
   release:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Optional existing release tag to build and attach the ZIP to (e.g. v0.1)"
+        description: "Optional existing release tag to build and attach installers to (e.g. v0.1)"
         required: false
         type: string
   push:
@@ -18,10 +18,11 @@ permissions:
 
 jobs:
   launcher:
+    name: Windows x64
     runs-on: windows-latest
     timeout-minutes: 40
     outputs:
-      prefix: ${{ steps.revision.outputs.prefix }}
+      archive: KEY-3DS-Setup-${{ steps.revision.outputs.prefix }}-win64.zip
       artifact_id: ${{ steps.installer.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -53,35 +54,127 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  linux:
+    name: Linux x86_64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      artifact_id: ${{ steps.installer.outputs.artifact-id }}
+      archive: ${{ steps.package.outputs.archive }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
+      # Manual backfills can target releases predating the Linux installer.
+      - name: Check for Linux installer support
+        id: support
+        run: |
+          if test -f scripts/linux/toolchain.py; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          elif test -z "$BACKFILL_TAG"; then
+            echo "Linux toolchain is missing" >&2
+            exit 1
+          fi
+        env:
+          BACKFILL_TAG: ${{ inputs.release_tag }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: steps.support.outputs.available == 'true'
+        with:
+          python-version: "3.13"
+      - name: Prepare Linux build dependencies
+        if: steps.support.outputs.available == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential clang cmake ninja-build pkg-config \
+            libssl-dev libfontconfig-dev libfreetype-dev fonts-dejavu-core libx11-dev libxext-dev \
+            libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev libwayland-dev \
+            libxkbcommon-dev libpulse-dev libasound2-dev libgl-dev libegl-dev libdrm-dev libgbm-dev \
+            libdecor-0-dev libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1
+          rustup toolchain install 1.92.0 --profile minimal
+          echo "RUSTUP_TOOLCHAIN=1.92.0" >> "$GITHUB_ENV"
+      - name: Test and build Linux setup without a cartridge
+        if: steps.support.outputs.available == 'true'
+        run: |
+          python tests/installer/test_setup.py
+          python scripts/build.py installer
+      - name: Preserve executable permissions in the Linux archive
+        id: package
+        if: steps.support.outputs.available == 'true'
+        run: |
+          name="KEY-3DS-Setup-$(git rev-parse HEAD | cut -c1-5)-linux-x86_64"
+          cd build/package
+          test -x KEY-3DS-Setup
+          tar --owner=0 --group=0 --mode=0755 -czf "$name.tar.gz" KEY-3DS-Setup
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "archive=$name.tar.gz" >> "$GITHUB_OUTPUT"
+      - name: Upload Linux installer
+        id: installer
+        if: steps.support.outputs.available == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: build/package/${{ steps.package.outputs.archive }}
+          if-no-files-found: error
+          compression-level: 0
+
   attach:
-    needs: launcher
+    needs: [launcher, linux]
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       actions: read
       contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            artifact_id: ${{ needs.launcher.outputs.artifact_id }}
+            archive: ${{ needs.launcher.outputs.archive }}
+          - platform: linux
+            artifact_id: ${{ needs.linux.outputs.artifact_id }}
+            archive: ${{ needs.linux.outputs.archive }}
+    name: Attach ${{ matrix.platform }} installer
     steps:
-      - name: Attach the verified Actions ZIP to the existing release
+      - name: Attach verified installer to the existing release
+        if: matrix.artifact_id != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
-          ARTIFACT_ID: ${{ needs.launcher.outputs.artifact_id }}
-          ZIP: KEY-3DS-Setup-${{ needs.launcher.outputs.prefix }}-win64.zip
+          ARTIFACT_ID: ${{ matrix.artifact_id }}
+          ARCHIVE: ${{ matrix.archive }}
+          PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
           assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
-          if grep -Fxq "$ZIP" <<< "$assets"; then
-            echo "Already attached: $ZIP"
+          if grep -Fxq "$ARCHIVE" <<< "$assets"; then
+            echo "Already attached: $ARCHIVE"
             exit 0
           fi
-          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > "$ZIP"
-          python3 - "$ZIP" <<'PY'
-          import sys, zipfile
-          with zipfile.ZipFile(sys.argv[1]) as archive:
-              if archive.namelist() != ["KEY-3DS-Setup.exe"] or archive.testzip():
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          python3 - "$PLATFORM" "$ARCHIVE" <<'PY'
+          import pathlib, re, sys, tarfile, zipfile
+          platform, name = sys.argv[1:]
+          suffix = {"windows": "win64.zip", "linux": "linux-x86_64.tar.gz"}[platform]
+          if not re.fullmatch(r"KEY-3DS-Setup-[0-9a-f]{5}-" + re.escape(suffix), name):
+              sys.exit("Unexpected archive name")
+          with zipfile.ZipFile("artifact.zip") as artifact:
+              expected = "KEY-3DS-Setup.exe" if platform == "windows" else name
+              if artifact.namelist() != [expected] or artifact.testzip():
                   sys.exit("Unexpected installer ZIP contents")
+              if platform == "linux":
+                  pathlib.Path(name).write_bytes(artifact.read(name))
+          if platform == "windows":
+              pathlib.Path("artifact.zip").rename(name)
+          else:
+              with tarfile.open(name, "r:gz") as archive:
+                  files = archive.getmembers()
+                  if (len(files) != 1 or files[0].name != "KEY-3DS-Setup" or not files[0].isfile()
+                          or not files[0].mode & 0o111 or not files[0].size):
+                      sys.exit("Unexpected Linux installer contents or permissions")
           PY
-          gh release upload "$TAG" "$ZIP"
+          gh release upload "$TAG" "$ARCHIVE"

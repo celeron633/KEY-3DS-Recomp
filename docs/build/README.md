@@ -25,6 +25,19 @@ python3 Play.py
 
 Linux 的生成代码、宿主和游戏模块分别在 `build/linux/game/generated/`、`build/linux/bin/KEY-3DS` 和 `build/linux/bin/modules/be4e.so`。默认镜像路径、试玩数据和抓取文件位于 `build/linux/bin/` 下的 `rom.path`、`data/` 和 `captures/`，与 Windows 构建分开。增量构建可用 `python3 scripts/build.py host` 或 `python3 scripts/build.py module`。便携 ZIP 仅支持 Windows。
 
+## 自动构建与发布
+
+[Launcher 工作流](../../.github/workflows/launcher.yml)在推送到 `master`、推送 `v*` 标签、发布 Release 或手动触发时，分别在 Windows 和 Ubuntu 24.04 上运行安装器测试、无卡带构建和单文件自检。文件名中的 `xxxxx` 是检出提交的前 5 位哈希。
+
+| 平台 | Release 附件 | 解压后的程序 |
+| --- | --- | --- |
+| Windows x64 | `KEY-3DS-Setup-xxxxx-win64.zip` | `KEY-3DS-Setup.exe` |
+| Linux x86_64 | `KEY-3DS-Setup-xxxxx-linux-x86_64.tar.gz` | `KEY-3DS-Setup` |
+
+从 Actions 下载 Linux 构件时，先解开外层 ZIP，再解开其中的 `.tar.gz` 以保留执行权限。从 Release 下载时只需解开 `.tar.gz`。
+
+发布正式版或预发布版后，工作流会校验并上传附件，保留同名文件。只推送标签不会创建 Release。要补传旧版本，在 Actions → Launcher → Run workflow 中选择 `master`，填写已有 Release 的标签。工作流会检出该标签，当时尚未支持 Linux 安装器的版本只构建 Windows 包。标签留空时只生成 Actions 构件。
+
 ## Linux 图形安装器
 
 **使用安装器**　在 Linux x86_64 图形会话中运行 `KEY-3DS-Setup`。下载后如果缺少执行权限，在文件所在目录执行 `chmod +x KEY-3DS-Setup`，再运行 `./KEY-3DS-Setup`。安装器内置宿主、SDL3、卡带提取器和重编译器，无需安装 Python 或 Rust。运行游戏仍需系统 Vulkan 驱动、字体、Fontconfig、FreeType 和 OpenSSL 3。
@@ -82,10 +95,6 @@ python scripts/build.py host
 ```text
 python scripts/build.py installer
 ```
-
-[Windows launcher 工作流](../../.github/workflows/launcher.yml)在推送到 `master`、推送 `v*` 标签、发布 Release 或手动触发时构建安装器。Windows 构建和测试无需卡带。下载文件名为 `KEY-3DS-Setup-xxxxx-win64.zip`，其中 `xxxxx` 是本次构建的 Git 提交哈希前 5 位。ZIP 仅含 `KEY-3DS-Setup.exe`。
-
-发布正式版或预发布版后，工作流会自动将本次构建的 ZIP 附加到该 Release 的 Assets，保留已有同名附件。只推送标签不会创建 Release。若需给旧版本补传，在 Actions → Windows launcher → Run workflow 中选择 `master`，填写已有 Release 的标签（例如 `v0.1`）。工作流会检出该标签的源码进行构建。留空时只生成 Actions 构件。
 
 双击 `build/package/KEY-3DS-Setup.exe`，界面默认英文，右上角可切换简体中文。选择自己导出的已解密美版 `.cci` 或 `.3ds` 文件。默认输出框为 `%USERPROFILE%\Games`，游戏写入其下的 `KEY-3DS` 子目录。若该目录本身已是游戏目录，则原地更新。手动选择其他空目录或已有的 KEY-3DS 目录时，游戏直接安装到所选位置。更新前请关闭游戏。安装器先检查解密状态和 Title ID，再校验解压后的程序哈希。失败时会展开日志，可复制编译输出和错误详情。
 
