@@ -1,0 +1,29 @@
+{
+    "$schema": "https://recomp.fyi/schema/v1.json",
+    "project": "KEY-3DS-Recomp",
+    "game": "Kirby's Extra Epic Yarn",
+    "system": "3DS",
+    "type": "recomp",
+    "status": "released",
+    "targets": ["Windows", "Linux"],
+    "toolchain": "Clockwork (KEY-3DS-Recomp fork)",
+    "approach": "Statically translates ARM and Thumb code to C and runs the compiled module with a C++ runtime and Vulkan renderer.",
+    "original": {
+        "region": "USA",
+        "serial": "CTR-P-BE4E",
+        "sha1": "b0d53edebe821f7edd98883ff0937c7304a9ece1"
+    },
+    "maintainers": [
+        {
+            "name": "celeron633",
+            "link": "https://github.com/celeron633"
+        }
+    ],
+    "links": [
+        {
+            "label": "Quick start",
+            "url": "https://github.com/celeron633/KEY-3DS-Recomp#quick-start"
+        }
+    ],
+    "notes": "Requires a decrypted US cartridge dump (.cci or .3ds) without updates. Replays on Windows x64 and Linux x86_64 reached Patch Castle and confirmed character movement. A full playthrough remains unverified."
+}
