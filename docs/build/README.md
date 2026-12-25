@@ -31,8 +31,12 @@ Linux 的生成代码、宿主和游戏模块分别在 `build/linux/game/generat
 
 | 平台 | Release 附件 | 解压后的程序 |
 | --- | --- | --- |
-| Windows x64 | `KEY-3DS-Setup-xxxxx-win64.zip` | `KEY-3DS-Setup.exe` |
-| Linux x86_64 | `KEY-3DS-Setup-xxxxx-linux-x86_64.tar.gz` | `KEY-3DS-Setup` |
+| Windows x64 | `KEY-3DS-Setup-xxxxx-win64.zip` | `KEY-3DS-Setup.exe`、`KEY-3DS-RecompLauncher.exe`、`KEY-3DS.exe` |
+| Linux x86_64 | `KEY-3DS-Setup-xxxxx-linux-x86_64.tar.gz` | `KEY-3DS-Setup`、`KEY-3DS-RecompLauncher`、`KEY-3DS` |
+
+在 Windows x64 或 Linux x86_64 项目根目录执行 `python scripts/build.py installer` 后，运行 `python tools/3rd-launcher/recomplauncher/release.py`，在 `build/package/` 生成不带提交哈希的公开包。Linux 使用 `python3`。公开包按文件清单打包，不含镜像、游戏模块、存档或个人设置。
+
+手动安装请运行 `KEY-3DS-Setup`。使用第三方启动器时，参见 [RecompLauncher 接入说明](recomplauncher.md)。
 
 从 Actions 下载 Linux 构件时，先解开外层 ZIP，再解开其中的 `.tar.gz` 以保留执行权限。从 Release 下载时只需解开 `.tar.gz`。
 

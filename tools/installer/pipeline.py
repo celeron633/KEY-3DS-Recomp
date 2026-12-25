@@ -140,6 +140,34 @@ def run(command, work, log, progress, env=None):
         raise RuntimeError(Text(f"{Path(command[0]).name} failed with exit code {proc.returncode}. See the log for details.", f"{Path(command[0]).name} 失败，退出码 {proc.returncode}。请查看下方日志。"))
 
 
+class CartridgeError(ValueError):
+    pass
+
+
+def build_module(rom, work, tools, progress, log):
+    extracted = work / "extracted"
+    generated = work / "generated"
+    run([CTR, "--code-only", rom, extracted], work, log, progress)
+    digest = sha256((extracted / "code.bin").read_bytes()).hexdigest()
+    log(f"code.bin SHA-256: {digest}")
+    if digest != CODE_HASH:
+        raise CartridgeError(Text("Unsupported game version. Use the original US cartridge without updates.", "游戏程序版本不匹配，请使用未叠加更新的美版卡带。"))
+    for index, name in enumerate(native.NATIVE):
+        value = 10 + index * 5
+        progress(value, Text(f"Preparing {name}", f"准备编译工具   {name}"))
+        install(name, tools, log, lambda tool, size: progress(
+            value, Text(f"Downloading and verifying {tool}   ·   {size / 1048576:.1f} MiB", f"下载并校验 {tool}   ·   {size / 1048576:.1f} MiB")))
+    progress(25, Text("Generating game code", "生成游戏代码"))
+    run([RECOMP, "emit", extracted, generated], work, log, progress)
+    progress(32, Text(f"Configuring {native.COMPILER}", f"配置 {native.COMPILER}"))
+    env = native.environment(tools)
+    build = work / "module"
+    command = configure_command("module", build, tools, generated)
+    run([*command, f"-DKEY3DS_BIN_DIR={work / 'bin'}"], work, log, progress, env)
+    run([command[0], "--build", build, "--target", "be4e", "-j", "6"], work, log, progress, env)
+    return work / "bin" / native.MODULE
+
+
 def setup(rom, out, progress, log):
     issue = native.tool_issue("module")
     if issue:
@@ -165,29 +193,10 @@ def setup(rom, out, progress, log):
         copy = stage / game
         shutil.copyfile(rom, copy)
         inspect_rom(copy)
-        extracted = work / "extracted"
-        generated = work / "generated"
-        run([CTR, "--code-only", copy, extracted], work, log, progress)
-        digest = sha256((extracted / "code.bin").read_bytes()).hexdigest()
-        log(f"code.bin SHA-256: {digest}")
-        if digest != CODE_HASH:
-            raise ValueError(Text("Unsupported game version. Use the original US cartridge without updates.", "游戏程序版本不匹配，请使用未叠加更新的美版卡带。"))
-        for index, name in enumerate(native.NATIVE):
-            value = 10 + index * 5
-            progress(value, Text(f"Preparing {name}", f"准备编译工具   {name}"))
-            install(name, tools, log, lambda tool, size: progress(
-                value, Text(f"Downloading and verifying {tool}   ·   {size / 1048576:.1f} MiB", f"下载并校验 {tool}   ·   {size / 1048576:.1f} MiB")))
-        progress(25, Text("Generating game code", "生成游戏代码"))
-        run([RECOMP, "emit", extracted, generated], work, log, progress)
-        progress(32, Text(f"Configuring {native.COMPILER}", f"配置 {native.COMPILER}"))
-        env = native.environment(tools)
-        build = work / "module"
-        command = configure_command("module", build, tools, generated)
-        run([*command, f"-DKEY3DS_BIN_DIR={work / 'bin'}"], work, log, progress, env)
-        run([command[0], "--build", build, "--target", "be4e", "-j", "6"], work, log, progress, env)
+        module = build_module(copy, work, tools, progress, log)
         progress(96, Text("Installing game files", "整理运行文件"))
         files = runtime_files()
-        files[native.MODULE] = work / "bin" / native.MODULE
+        files[native.MODULE] = module
         for name, source in files.items():
             target = stage / name
             target.parent.mkdir(exist_ok=True)

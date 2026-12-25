@@ -40,17 +40,26 @@ jobs:
           TMP: ${{ runner.temp }}
           TEMP: ${{ runner.temp }}
         run: python scripts/build.py installer
+      - name: Stage Windows release
+        shell: pwsh
+        run: |
+          if (Test-Path tools/3rd-launcher/recomplauncher/release.py) {
+            python tools/3rd-launcher/recomplauncher/release.py --stage build/release
+          } else {
+            New-Item -ItemType Directory build/release
+            Copy-Item build/package/KEY-3DS-Setup.exe build/release
+          }
       - name: Get commit prefix
         id: revision
         shell: pwsh
         run: |
           "prefix=$((git rev-parse HEAD).Substring(0, 5))" >> $env:GITHUB_OUTPUT
-      - name: Upload standalone installer
+      - name: Upload Windows release
         id: installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: KEY-3DS-Setup-${{ steps.revision.outputs.prefix }}-win64
-          path: build/package/KEY-3DS-Setup.exe
+          path: build/release/
           if-no-files-found: error
           compression-level: 0
 
@@ -103,9 +112,15 @@ jobs:
         if: steps.support.outputs.available == 'true'
         run: |
           name="KEY-3DS-Setup-$(git rev-parse HEAD | cut -c1-5)-linux-x86_64"
-          cd build/package
+          if test -f tools/3rd-launcher/recomplauncher/release.py; then
+            python tools/3rd-launcher/recomplauncher/release.py --stage build/release
+          else
+            mkdir build/release
+            cp build/package/KEY-3DS-Setup build/release/
+          fi
+          cd build/release
           test -x KEY-3DS-Setup
-          tar --owner=0 --group=0 --mode=0755 -czf "$name.tar.gz" KEY-3DS-Setup
+          tar --owner=0 --group=0 -czf "../package/$name.tar.gz" *
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "archive=$name.tar.gz" >> "$GITHUB_OUTPUT"
       - name: Upload Linux installer
@@ -162,19 +177,36 @@ jobs:
           suffix = {"windows": "win64.zip", "linux": "linux-x86_64.tar.gz"}[platform]
           if not re.fullmatch(r"KEY-3DS-Setup-[0-9a-f]{5}-" + re.escape(suffix), name):
               sys.exit("Unexpected archive name")
+          windows = platform == "windows"
+          ext = ".exe" if windows else ""
+          setup = "KEY-3DS-Setup" + ext
+          programs = {setup, "KEY-3DS" + ext, "KEY-3DS-RecompLauncher" + ext}
+          release = programs | {"recomplauncher.json", "LICENSE", "IMGUI-LICENSE.txt",
+                                "JSON-LICENSE.txt", "THIRD-PARTY.txt", "SDL3-LICENSE.txt"}
+          release |= {"SDL3.dll", "LLVM-LICENSE.txt"} if windows else {"libSDL3.so.0"}
+
+          def validate(names):
+              # Backfilled tags before RecompLauncher shipped just the GUI setup.
+              if len(names) != len(set(names)) or set(names) not in ({setup}, release):
+                  sys.exit("Unexpected release files")
+
           with zipfile.ZipFile("artifact.zip") as artifact:
-              expected = "KEY-3DS-Setup.exe" if platform == "windows" else name
-              if artifact.namelist() != [expected] or artifact.testzip():
-                  sys.exit("Unexpected installer ZIP contents")
-              if platform == "linux":
+              if artifact.testzip() or any(not f.file_size for f in artifact.infolist()):
+                  sys.exit("Invalid release ZIP")
+              if windows:
+                  validate(artifact.namelist())
+              else:
+                  if artifact.namelist() != [name]:
+                      sys.exit("Unexpected Linux artifact")
                   pathlib.Path(name).write_bytes(artifact.read(name))
-          if platform == "windows":
+          if windows:
               pathlib.Path("artifact.zip").rename(name)
           else:
               with tarfile.open(name, "r:gz") as archive:
                   files = archive.getmembers()
-                  if (len(files) != 1 or files[0].name != "KEY-3DS-Setup" or not files[0].isfile()
-                          or not files[0].mode & 0o111 or not files[0].size):
-                      sys.exit("Unexpected Linux installer contents or permissions")
+                  validate([f.name for f in files])
+                  if any(not f.isfile() or not f.size or (f.name in programs and not f.mode & 0o111)
+                         for f in files):
+                      sys.exit("Invalid Linux release files or permissions")
           PY
           gh release upload "$TAG" "$ARCHIVE"

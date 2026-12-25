@@ -1,4 +1,4 @@
-"""Single-file Qt Widgets setup. Never collect build/bin or build/game recursively."""
+"""Single-file GUI setup or headless module preparation. Never collect build/bin or build/game recursively."""
 from pathlib import Path
 import sys
 
@@ -9,15 +9,22 @@ from desktop import shell
 from target import CTR, RECOMP
 from package import runtime_files
 
+prepare = "--prepare" in sys.argv
 assets = [
-    "assets/Kirbys_Epic_Yarn_Concept-Art.png", "scripts/packages.json", "CMakeLists.txt",
+    "scripts/packages.json", "CMakeLists.txt",
     "module/CMakeLists.txt", "module/module.c", "include/recomp.h", "include/recomp_module.h",
     "src/cpu/arm_ops.c", "src/app/KEY-3DS.ico",
 ]
-assets.extend(file.relative_to(root) for file in runtime_files().values())
+if prepare:
+    entry = "tools/3rd-launcher/recomplauncher/prepare.py"
+else:
+    entry = "tools/installer/app.py"
+    assets.append("assets/Kirbys_Epic_Yarn_Concept-Art.png")
+    assets.extend(file.relative_to(root) for file in runtime_files().values())
 analysis = Analysis(
-    [str(root / "tools/installer/app.py")],
-    pathex=[str(root / "scripts")],
+    [str(root / entry)],
+    pathex=[str(root / "scripts"), str(root / "tools/installer")],
+    excludes=["PySide6"] if prepare else [],
     binaries=[(str(path), str(path.parent.relative_to(root))) for path in (CTR, RECOMP)],
     datas=[(str(root / asset), str(Path(asset).parent)) for asset in assets],
 )
@@ -41,5 +48,6 @@ exe = EXE(
     pyz, analysis.scripts,
     [item for item in analysis.binaries if needed(item)],
     [item for item in analysis.datas if needed(item)],
-    [], name="KEY-3DS-Setup", console=False, upx=False, icon=str(root / "src/app/KEY-3DS.ico") if sys.platform == "win32" else None,
+    [], name="KEY-3DS-RecompLauncher" if prepare else "KEY-3DS-Setup", console=prepare, upx=False,
+    icon=str(root / "src/app/KEY-3DS.ico") if sys.platform == "win32" else None,
 )

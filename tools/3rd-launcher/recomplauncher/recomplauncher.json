@@ -1,0 +1,166 @@
+{
+    "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+    "format": 1,
+    "repo": "celeron633/KEY-3DS-Recomp",
+    "inputs": [{
+        "id": "game",
+        "role": "game",
+        "label": "Kirby's Extra Epic Yarn (USA, BE4E) – decrypted .cci or .3ds",
+        "help": "Use the original cartridge without updates. Keep the file available for Play.",
+        "formats": [{"type": "file", "extensions": ["cci", "3ds"]}],
+        "check": {"ids": ["00040000001D1E00"]}
+    }],
+    "prepare": {
+        "program": ["KEY-3DS-RecompLauncher.exe", "KEY-3DS-RecompLauncher"],
+        "args": ["{input:game}", "{data}"],
+        "label": "Compile the US BE4E game module",
+        "done": ["{install}/modules/be4e.dll"]
+    },
+    "start": {
+        "program": ["KEY-3DS.exe", "KEY-3DS"],
+        "args": ["{input:game}"],
+        "env": {"KEY3DS_HOME": "{data}", "KEY3DS_STATE_DIR": "{data}/state"},
+        "opens": "game"
+    },
+    "saves": ["{data}/state"],
+    "folders": {
+        "mods": [{"path": "{data}/mods"}],
+        "captures": [{"path": "{install}/captures"}]
+    },
+    "actions": [
+        {"id": "mods", "label": "Open Mods Folder", "open": "mods"},
+        {"id": "captures", "label": "Open Captures Folder", "open": "captures"}
+    ],
+    "config": [{"format": "json", "file": [{"path": "{data}/settings.json"}]}],
+    "settings": [
+        {
+            "id": "language", "group": "General", "label": "Game language",
+            "defaults": {"game/language": "1"},
+            "choices": [
+                {"label": "English", "set": {"game/language": "1"}},
+                {"label": "French", "set": {"game/language": "2"}},
+                {"label": "Spanish", "set": {"game/language": "5"}}
+            ]
+        },
+        {
+            "id": "osd_chinese", "group": "General", "label": "Settings menu language",
+            "defaults": {"interface/osd_chinese": "false"},
+            "choices": [
+                {"label": "English", "set": {"interface/osd_chinese": "false"}},
+                {"label": "简体中文", "set": {"interface/osd_chinese": "true"}}
+            ]
+        },
+        {
+            "id": "show_fps", "group": "General", "label": "Show FPS",
+            "defaults": {"interface/show_fps": "false"},
+            "choices": [
+                {"label": "Off", "set": {"interface/show_fps": "false"}},
+                {"label": "On", "set": {"interface/show_fps": "true"}}
+            ]
+        },
+        {
+            "id": "resolution", "group": "Graphics", "label": "Internal resolution",
+            "defaults": {"graphics/resolution": "2"},
+            "choices": [
+                {"label": "1x", "set": {"graphics/resolution": "1"}},
+                {"label": "2x", "set": {"graphics/resolution": "2"}},
+                {"label": "3x", "set": {"graphics/resolution": "3"}},
+                {"label": "4x", "set": {"graphics/resolution": "4"}}
+            ]
+        },
+        {
+            "id": "filter", "group": "Graphics", "label": "Scaling filter",
+            "defaults": {"graphics/filter": "0"},
+            "choices": [
+                {"label": "Sharp", "set": {"graphics/filter": "0"}},
+                {"label": "Smooth", "set": {"graphics/filter": "1"}},
+                {"label": "Nearest", "set": {"graphics/filter": "2"}}
+            ]
+        },
+        {
+            "id": "fullscreen", "group": "Graphics", "label": "Fullscreen",
+            "defaults": {"graphics/fullscreen": "false"},
+            "choices": [
+                {"label": "Off", "set": {"graphics/fullscreen": "false"}},
+                {"label": "On", "set": {"graphics/fullscreen": "true"}}
+            ]
+        },
+        {
+            "id": "vsync", "group": "Graphics", "label": "VSync",
+            "defaults": {"graphics/vsync": "true"},
+            "choices": [
+                {"label": "Off", "set": {"graphics/vsync": "false"}},
+                {"label": "On", "set": {"graphics/vsync": "true"}}
+            ]
+        },
+        {
+            "id": "widescreen", "group": "Graphics", "label": "Widescreen",
+            "defaults": {"graphics/widescreen": "false"},
+            "choices": [
+                {"label": "Off", "set": {"graphics/widescreen": "false"}},
+                {"label": "On", "set": {"graphics/widescreen": "true"}}
+            ]
+        },
+        {
+            "id": "frame_interpolation", "group": "Graphics", "label": "Frame interpolation",
+            "defaults": {"graphics/frame_interpolation": "false"},
+            "choices": [
+                {"label": "Off", "set": {"graphics/frame_interpolation": "false"}},
+                {"label": "On", "set": {"graphics/frame_interpolation": "true"}}
+            ]
+        },
+        {
+            "id": "single_screen", "group": "Screens", "label": "Single screen",
+            "defaults": {"screens/single_screen": "false"},
+            "choices": [
+                {"label": "Off", "set": {"screens/single_screen": "false"}},
+                {"label": "On", "set": {"screens/single_screen": "true"}}
+            ]
+        },
+        {
+            "id": "swap_screens", "group": "Screens", "label": "Swap screens",
+            "defaults": {"screens/swap_screens": "false"},
+            "choices": [
+                {"label": "Off", "set": {"screens/swap_screens": "false"}},
+                {"label": "On", "set": {"screens/swap_screens": "true"}}
+            ]
+        },
+        {
+            "id": "picture_in_picture", "group": "Screens", "label": "Picture in picture",
+            "defaults": {"screens/picture_in_picture": "true"},
+            "choices": [
+                {"label": "Off", "set": {"screens/picture_in_picture": "false"}},
+                {"label": "On", "set": {"screens/picture_in_picture": "true"}}
+            ]
+        },
+        {
+            "id": "smart_layout", "group": "Screens", "label": "Smart layout",
+            "defaults": {"screens/smart_layout": "true"},
+            "choices": [
+                {"label": "Off", "set": {"screens/smart_layout": "false"}},
+                {"label": "On", "set": {"screens/smart_layout": "true"}}
+            ]
+        },
+        {
+            "id": "volume", "group": "Audio", "label": "Volume",
+            "defaults": {"audio/volume": "100"},
+            "slider": {"key": "audio/volume", "min": 0, "max": 100, "step": 1}
+        },
+        {
+            "id": "mute_in_background", "group": "Audio", "label": "Mute in background",
+            "defaults": {"audio/mute_in_background": "false"},
+            "choices": [
+                {"label": "Off", "set": {"audio/mute_in_background": "false"}},
+                {"label": "On", "set": {"audio/mute_in_background": "true"}}
+            ]
+        },
+        {
+            "id": "mono", "group": "Audio", "label": "Mono audio",
+            "defaults": {"audio/mono": "false"},
+            "choices": [
+                {"label": "Off", "set": {"audio/mono": "false"}},
+                {"label": "On", "set": {"audio/mono": "true"}}
+            ]
+        }
+    ]
+}

@@ -14,6 +14,8 @@
 
 ## 快速开始
 
+使用 [RecompLauncher](https://recomplauncher.com/) 时，在 Easy Setup 选择已解密、未叠加更新的美版 BE4E 镜像（.cci 或 .3ds）。每次启动都会读取原镜像，请保留文件。启动器和游戏内 Esc 菜单共用 `recompdata/settings.json`，手动安装使用独立的 `data/` 目录。
+
 在 Linux x86_64 上，解压 [Release 中的 Linux 安装包](docs/build/README.md#自动构建与发布)，运行 [KEY-3DS-Setup](docs/build/README.md#linux-图形安装器)，按提示安装缺少的系统编译工具，选择镜像即可安装。制作安装器使用 `python3 scripts/build.py installer`。
 
 在 Windows x64 上制作图形安装器时，用 Python 3.12 或更高版本在项目根目录运行 `python scripts/build.py installer` 生成 `build/package/KEY-3DS-Setup.exe`。[GitHub Actions](.github/workflows/launcher.yml) 可在没有镜像的情况下构建并验证两个平台的安装器。双击后选择已解密的美版卡带和输出目录。详见[图形安装器](docs/build/README.md#windows-图形安装器)。

@@ -14,6 +14,8 @@ A PC port of the US edition of *Kirby's Extra Epic Yarn* for Nintendo 3DS, built
 
 ## Quick start
 
+With [RecompLauncher](https://recomplauncher.com/), select your decrypted US BE4E cartridge (.cci or .3ds) in Easy Setup. Keep the file in place for Play. The launcher and the in-game Esc menu share `recompdata/settings.json`. Manual setup uses a separate `data/` folder.
+
 On Linux x86_64, extract the `linux-x86_64.tar.gz` archive from the release, run `./KEY-3DS-Setup` and select your cartridge dump. Setup uses system Clang, CMake 3.24+ and Ninja. It lists missing tools before installation. To build the [Linux installer](docs/build/README.md#linux-图形安装器) from source, run `python3 scripts/build.py installer`.
 
 For a Windows installer, run `python scripts/build.py installer` from the project root with Python 3.12 or newer. The [Launcher workflow](.github/workflows/launcher.yml) builds and verifies both installers without a cartridge. Open `build/package/KEY-3DS-Setup.exe` and select your decrypted US cartridge dump. The default library is `%USERPROFILE%\Games`, with the game in its own `KEY-3DS` subfolder. The first installation downloads the compiler. Updates preserve the entire `data/` folder.
