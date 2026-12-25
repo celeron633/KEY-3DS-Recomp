@@ -87,6 +87,12 @@ if(WIN32)
         VERBATIM)
 else()
     target_link_libraries(key3ds PRIVATE Fontconfig::Fontconfig Freetype::Freetype Threads::Threads)
+    set_target_properties(key3ds PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "$ORIGIN")
+    add_custom_command(TARGET key3ds POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SDL3::SDL3-shared>"
+                "$<TARGET_FILE_DIR:key3ds>/libSDL3.so.0"
+        VERBATIM)
+    configure_file("${KEY_TOOLS}/sdl3-src/LICENSE.txt" "${KEY3DS_BIN_DIR}/SDL3-LICENSE.txt" COPYONLY)
 endif()
 
 add_executable(fallback_test EXCLUDE_FROM_ALL

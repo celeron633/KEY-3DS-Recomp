@@ -3,25 +3,22 @@ import tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from bootstrap import ROOT
+from target import BIN, ROOT, check_tools, native
 
-BIN = ROOT / "build/bin"
-PORTABLE = ROOT / "scripts/windows/portable"
 OUTPUT = ROOT / "build/package/KEY-3DS-win64.zip"
 
 
 def runtime_files():
     files = {name: BIN / name for name in (
-        "KEY-3DS.exe", "SDL3.dll",
-        "LICENSE", "LLVM-LICENSE.txt", "SDL3-LICENSE.txt", "IMGUI-LICENSE.txt", "JSON-LICENSE.txt", "THIRD-PARTY.txt",
+        native.APP, "LICENSE", "IMGUI-LICENSE.txt", "JSON-LICENSE.txt", "THIRD-PARTY.txt",
     )}
-    files["README.txt"] = PORTABLE / "README.txt"
+    files.update(native.runtime_files(ROOT, BIN))
     return files
 
 
 def payload(rom: Path):
     files = runtime_files()
-    files["modules/be4e.dll"] = BIN / "modules/be4e.dll"
+    files[native.MODULE] = BIN / native.MODULE
     files["game" + rom.suffix.lower()] = rom
     for path in files.values():
         if not path.is_file() or not path.stat().st_size:
@@ -30,6 +27,7 @@ def payload(rom: Path):
 
 
 def package(rom: Path):
+    check_tools("package")
     files = payload(rom)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     # Keep the previous playable ZIP intact if writing or validation fails.

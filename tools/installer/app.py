@@ -1,22 +1,24 @@
-"""Bilingual Windows launcher and installer."""
+"""Bilingual launcher and installer."""
 import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import traceback
 
-from PySide6.QtCore import QFile, QStandardPaths, Qt, QThread, Signal
+from PySide6.QtCore import QStandardPaths, Qt, QThread, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
-                               QLineEdit, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout)
+                               QLineEdit, QPlainTextEdit, QPushButton, QVBoxLayout)
 
 if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-from pipeline import GAMES, ROOT, Text, destination, setup
+from target import BIN, CTR, RECOMP, ROOT, native
+from desktop import shell
+from pipeline import GAMES, Text, destination, setup
+from notice import Notice
 from theme import STYLE, Banner, ButtonPatch, FabricButton, Linen
 
-READY = Text("The first install downloads the compiler. Updates keep your saves.",
-             "首次安装需联网下载编译工具。更新时会保留存档和设置。")
+READY = Text(*shell.READY)
 ACTIONS = {
     "ready": Text("Install game", "安装游戏"),
     "busy": Text("Installing…", "正在安装…"),
@@ -28,19 +30,10 @@ ACTIONS = {
 def create_shortcut(out, desktop):
     if not desktop.is_absolute() or not desktop.is_dir():
         raise OSError(f"Desktop unavailable: {desktop}")
-    exe = out / "KEY-3DS.exe"
+    exe = out / native.APP
     if not exe.is_file():
         raise FileNotFoundError(exe)
-    link = desktop / "KEY-3DS.lnk"
-    if link.exists() and Path(QFile(link.as_posix()).symLinkTarget()).name.lower() != "key-3ds.exe":
-        raise FileExistsError(f"Unrelated desktop item: {link}")
-    with TemporaryDirectory(dir=desktop) as temp:
-        staged = Path(temp) / link.name
-        source = QFile(exe.as_posix())
-        if not source.link(staged.as_posix()):
-            raise OSError(f"{link}: {source.errorString()}")
-        staged.replace(link)
-    return link
+    return shell.shortcut(exe, desktop)
 
 
 def label(name):
@@ -81,10 +74,11 @@ class Window(Linen):
         self.setMinimumWidth(738)
         self.worker = None
         self.state = "ready"
+        self.issue = native.tool_issue("module")
         self.message = READY
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 18, 28, 22)
-        layout.setSpacing(14)
+        layout.setContentsMargins(28, 12, 28, 14)
+        layout.setSpacing(10)
         header = QHBoxLayout()
         header.setSpacing(10)
         header.addWidget(ButtonPatch("#ed9caf", 29))
@@ -127,8 +121,8 @@ class Window(Linen):
         card = QFrame()
         card.setObjectName("card")
         form = QVBoxLayout(card)
-        form.setContentsMargins(22, 17, 22, 16)
-        form.setSpacing(7)
+        form.setContentsMargins(22, 14, 22, 13)
+        form.setSpacing(5)
         self.paths, self.buttons, self.labels = [], [], []
         for i in range(2):
             if i:
@@ -159,18 +153,8 @@ class Window(Linen):
         options.addWidget(self.shortcut)
         form.addLayout(options)
         layout.addWidget(card)
-        status = QHBoxLayout()
-        self.status = label("status")
-        self.status.setWordWrap(True)
-        status.addWidget(self.status, 1)
-        self.percent = label("field")
-        status.addWidget(self.percent)
-        layout.addLayout(status)
-        self.bar = QProgressBar()
-        self.bar.setTextVisible(False)
-        self.bar.setFixedHeight(10)
-        self.bar.setValue(0)
-        layout.addWidget(self.bar)
+        self.notice = Notice()
+        layout.addWidget(self.notice)
         footer = QHBoxLayout()
         self.details = QPushButton()
         self.details.setCheckable(True)
@@ -189,7 +173,7 @@ class Window(Linen):
         footer.addWidget(self.action)
         layout.addLayout(footer)
         self.translate()
-        self.resize(822, self.sizeHint().height())
+        self.resize(822, max(self.minimumHeight(), layout.totalHeightForWidth(822)))
 
     def t(self, en, zh):
         return zh if self.languages.checkedId() else en
@@ -199,7 +183,7 @@ class Window(Linen):
         self.setWindowTitle(self.brand.text())
         self.kicker.setText(self.t("Kirby’s", "星之卡比"))
         self.title.setText(self.t("Extra Epic Yarn", "毛线卡比 Plus"))
-        self.edition.setText(self.t("BE4E   /   USA   /   Windows x64", "BE4E   /   美版   /   Windows x64"))
+        self.edition.setText(self.t("BE4E   /   USA   /   ", "BE4E   /   美版   /   ") + native.LABEL)
         self.labels[0].setText(self.t("Cartridge image", "卡带镜像"))
         self.labels[1].setText(self.t("Install location", "游戏输出目录"))
         self.shortcut.setText(self.t("Create desktop shortcut", "创建桌面快捷方式"))
@@ -217,14 +201,12 @@ class Window(Linen):
     def refresh(self):
         self.hint.setText(self.t("Choose an empty folder or an existing KEY-3DS installation.",
                                  "请选择空目录或已有的 KEY-3DS 安装目录。"))
-        if Path(self.paths[1].text().strip().strip('"')) == GAMES and not (GAMES / "KEY-3DS.exe").is_file():
+        if Path(self.paths[1].text().strip().strip('"')) == GAMES and not (GAMES / native.APP).is_file():
             self.hint.setText(self.t("Game folder   ", "游戏目录   ") + str(GAMES / "KEY-3DS"))
-        self.action.setText(self.t(*ACTIONS[self.state]))
+        self.action.setText(self.t("Check again", "重新检测") if self.issue else self.t(*ACTIONS[self.state]))
         self.shortcut.setEnabled(self.state in ("ready", "failed"))
         self.folder.setVisible(self.state == "done")
-        self.status.setStyleSheet("color: #a33351" if self.state == "failed" else "")
-        self.status.setText(self.t(*self.message))
-        self.percent.setText(f"{self.bar.value()}%")
+        self.notice.refresh(self.t, self.state, self.message, self.issue)
 
     def toggle_log(self, visible):
         self.banner.setVisible(not visible)
@@ -247,21 +229,26 @@ class Window(Linen):
 
     def update_progress(self, value, message):
         self.message = message
-        self.bar.setValue(value)
+        self.notice.bar.setValue(value)
         self.refresh()
 
     def open_result(self, play):
         out = self.worker.out
         try:
-            os.startfile(out / "KEY-3DS.exe" if play else out, cwd=out)
+            shell.open_result(out, play)
         except OSError as exc:
-            self.status.setText(self.t("Could not open game folder or application. ", "无法打开游戏目录或程序。") + str(exc))
+            self.notice.status.setText(self.t("Could not open game folder or application. ", "无法打开游戏目录或程序。") + str(exc))
 
     def start(self):
         if self.state == "done":
             self.open_result(True)
             return
         self.log.clear()
+        if self.issue:
+            self.issue = native.tool_issue("module")
+            self.state = "failed" if self.issue else "ready"
+            self.update_progress(0, READY)
+            return
         values = [x.text().strip().strip('"') for x in self.paths]
         if not all(values):
             self.message = Text("Select a cartridge and an install location.", "请填写卡带镜像和游戏输出目录。")
@@ -311,7 +298,7 @@ class Window(Linen):
 
     def closeEvent(self, event):
         if self.state == "busy":
-            self.status.setText(self.t("Wait for setup to finish before closing.", "请等待本次安装结束后再关闭。"))
+            self.notice.status.setText(self.t("Wait for setup to finish before closing.", "请等待本次安装结束后再关闭。"))
             event.ignore()
 
 
@@ -321,6 +308,10 @@ def self_test(window, log):
         if actual != expected:
             raise AssertionError(f"{name}: expected {expected!r}, got {actual!r}")
 
+    if window.issue:
+        check("Missing tools prompt", window.notice.command.text(), window.issue[1])
+    for tool in (CTR, RECOMP):
+        check(f"{tool.name} executable", os.access(tool, os.X_OK), True)
     window.ensurePolished()
     window.layout().activate()
     check("Window rendered", not window.grab().isNull(), True)
@@ -330,20 +321,18 @@ def self_test(window, log):
     check("Shortcut enabled", window.shortcut.isChecked(), True)
     window.shortcut.click()
     window.languages.button(1).click()
+    if window.issue:
+        check("Chinese missing tools prompt", window.notice.status.text().startswith("需要安装编译工具"), True)
     check("Shortcut choice preserved", window.shortcut.isChecked(), False)
     check("Chinese shortcut label", window.shortcut.text(), "创建桌面快捷方式")
-    check("Chinese install label", window.action.text(), "安装游戏")
+    check("Chinese install label", window.action.text(), "重新检测" if window.issue else "安装游戏")
 
     with TemporaryDirectory() as temp:
-        out = ROOT / "build/bin"
-        expected = out / "KEY-3DS.exe"
+        out = BIN
+        expected = out / native.APP
         log(f"Creating shortcut for {expected}")
         link = create_shortcut(out, Path(temp))
-        target = QFile(link.as_posix()).symLinkTarget()
-        log(f"Shortcut target: {target!r}")
-        # Windows Shell may expand the runner's 8.3 temp path to its long name.
-        if not target or not expected.samefile(target):
-            raise AssertionError(f"Shortcut points to {target!r}, expected {expected}")
+        shell.verify_shortcut(link, expected)
 
 
 def main():

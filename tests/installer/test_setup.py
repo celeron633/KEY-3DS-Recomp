@@ -4,10 +4,12 @@ from struct import pack_into
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tools/installer")]
-from pipeline import TITLE_ID, Text, destination, check_output, inspect_rom, publish
+from target import native
+from pipeline import TITLE_ID, Text, destination, check_output, inspect_rom, publish, setup
 
 
 def image(title=TITLE_ID, encrypted=False):
@@ -67,11 +69,10 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("加密", reason.zh)
 
     def test_games_library(self):
-        from unittest.mock import patch
         with patch("pipeline.GAMES", self.root):
             self.assertEqual(destination(self.root), self.root / "KEY-3DS")
             self.assertEqual(destination(self.out), self.out)
-            (self.root / "KEY-3DS.exe").touch()
+            (self.root / native.APP).touch()
             self.assertEqual(destination(self.root), self.root)
 
     def test_partial_decryption(self):
@@ -88,8 +89,41 @@ class InstallerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_output(self.out, self.rom)
 
+    @unittest.skipUnless(sys.platform == "linux", "Linux system tools")
+    def test_missing_tools_before_copy(self):
+        with patch.dict("os.environ", PATH=""), patch("pipeline.install") as download:
+            issue = native.tool_issue("module")
+            self.assertIn("sudo apt install build-essential clang cmake ninja-build", issue[1])
+            with self.assertRaisesRegex(ValueError, "clang"):
+                setup(self.rom, self.out, None, None)
+            download.assert_not_called()
+            self.assertEqual(list(self.out.iterdir()), [self.out / "data"])
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux system tools")
+    def test_cmake_version_and_retry(self):
+        with patch("shutil.which", return_value="/bin/tool"), patch("subprocess.check_output") as version:
+            version.return_value = "cmake version 3.23.0"
+            self.assertIn("cmake >= 3.24", native.tool_issue("module")[0])
+            version.return_value = "cmake version 3.24.0"
+            self.assertIsNone(native.tool_issue("module"))
+            self.assertEqual(native.NATIVE, ())
+
+    @unittest.skipUnless(sys.platform == "linux", "Linux desktop entries")
+    def test_desktop_shortcut(self):
+        from desktop import shell
+
+        exe = self.out / 'Game 100% "$test"' / native.APP
+        link = shell.shortcut(exe, self.root)
+        shell.verify_shortcut(link, exe)
+        self.assertIn("100%%", link.read_text())
+        self.assertEqual(shell.shortcut(exe, self.root), link)
+        link.write_text("unrelated")
+        with self.assertRaises(FileExistsError):
+            shell.shortcut(exe, self.root)
+        self.assertEqual(link.read_text(), "unrelated")
+
     def test_upgrade_and_rollback(self):
-        name = "KEY-3DS.exe"
+        name = native.APP
         target = self.out / name
         target.write_bytes(b"old")
         check_output(self.out, self.rom)
@@ -99,7 +133,7 @@ class InstallerTests(unittest.TestCase):
             files = {name: stage / name}
             files[name].write_bytes(b"new")
             if fail:
-                files["SDL3.dll"] = stage / "missing"
+                files["missing.txt"] = stage / "missing"
                 with self.assertRaises(FileNotFoundError):
                     publish(files, self.out, stage)
                 self.assertEqual(target.read_bytes(), b"old")

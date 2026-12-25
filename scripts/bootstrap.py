@@ -1,25 +1,17 @@
 """Prepare the project-local Windows and Linux x64 build dependencies."""
 from hashlib import sha256
 import json
-import os
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import tarfile
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 from zipfile import ZipFile
 
-ROOT = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
-TOOLS = ROOT / "build/tools"
-LINUX = sys.platform == "linux"
-LINUX_BUILD = ROOT / "build/linux"
-BIN = (LINUX_BUILD if LINUX else ROOT / "build") / "bin"
+from target import ROOT, TOOLS, check_tools, native
+
 PACKAGES = json.loads((ROOT / "scripts/packages.json").read_text(encoding="utf-8"))
-RUST = ("rustc", "rust-std", "rust-mingw", "cargo")
-NATIVE = () if LINUX else ("llvm-mingw", "cmake", "ninja")
-HOST = ("sdl3-src" if LINUX else "sdl3", "imgui", "json")
 
 
 def unpack(name: str, stage: Path, log, downloaded) -> Path:
@@ -50,7 +42,7 @@ def unpack(name: str, stage: Path, log, downloaded) -> Path:
 
 
 def install(name: str, tools: Path = TOOLS, log=print, downloaded=None):
-    components = RUST if name == "rust" else (name,)
+    components = native.RUST if name == "rust" else (name,)
     stamp = "\n".join(PACKAGES[key]["sha256"] for key in components)
     directory = tools / name
     marker = directory / ".installed"
@@ -62,7 +54,7 @@ def install(name: str, tools: Path = TOOLS, log=print, downloaded=None):
     with TemporaryDirectory(dir=tools) as temp:
         stage = Path(temp)
         if name == "rust":
-            # Overlay the four official GNU component trees into one relocatable sysroot.
+            # Overlay the official GNU component trees into one relocatable sysroot.
             tree = stage / "sysroot"
             for key in components:
                 root = unpack(key, stage, log, downloaded)
@@ -83,19 +75,10 @@ def prepare(*names: str):
             install(name)
         except OSError as error:
             raise SystemExit(f"Could not prepare {name}: {error}") from error
-    if "llvm-mingw" in names:
-        bins = [TOOLS / "cmake/bin", TOOLS / "ninja", TOOLS / "llvm-mingw/bin"]
-        os.environ["PATH"] = os.pathsep.join([*map(str, bins), os.environ["PATH"]])
-    if "rust" in names:
-        # Use Rust's matching bundled GCC even when LLVM-MinGW's gcc wrapper is on PATH.
-        os.environ["CARGO_ENCODED_RUSTFLAGS"] = "-Clink-self-contained=yes"
-        os.environ["CARGO_HOME"] = str(TOOLS / "cargo-home")
-        os.environ["RUSTC"] = str(TOOLS / "rust/bin/rustc.exe")
-        subprocess.run([TOOLS / "rust/bin/cargo.exe", "fetch", "--locked"], cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":
-    prepare(*NATIVE, *HOST)
-    if not LINUX:
-        prepare("rust")
+    check_tools("all")
+    prepare(*native.NATIVE, *native.HOST)
+    native.cargo(install, TOOLS)
     print(f"Build dependencies ready in {TOOLS}")

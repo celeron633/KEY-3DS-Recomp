@@ -14,6 +14,8 @@ A PC port of the US edition of *Kirby's Extra Epic Yarn* for Nintendo 3DS, built
 
 ## Quick start
 
+On Linux x86_64, run `./KEY-3DS-Setup` and select your cartridge dump. Setup uses system Clang, CMake 3.24+ and Ninja. It lists missing tools before installation. To build the [Linux installer](docs/build/README.md#linux-图形安装器) from source, run `python3 scripts/build.py installer`.
+
 For a Windows installer, run `python scripts/build.py installer` from the project root with Python 3.12 or newer. The [Windows launcher workflow](.github/workflows/launcher.yml) builds the same EXE without a cartridge. Open `build/package/KEY-3DS-Setup.exe` and select your decrypted US cartridge dump. The default library is `%USERPROFILE%\Games`, with the game in its own `KEY-3DS` subfolder. The first installation downloads the compiler. Updates preserve the entire `data/` folder.
 
 If you've already built the game on this PC, double-click `build/bin/KEY-3DS.exe`. For your first build, follow these steps.

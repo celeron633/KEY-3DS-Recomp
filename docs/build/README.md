@@ -23,7 +23,29 @@ python3 scripts/build.py --rom "/mnt/d/Games/BE4E.3ds"
 python3 Play.py
 ```
 
-Linux 的生成代码、宿主和游戏模块分别在 `build/linux/game/generated/`、`build/linux/bin/KEY-3DS` 和 `build/linux/bin/modules/be4e.so`。默认镜像路径、试玩数据和抓取文件位于 `build/linux/bin/` 下的 `rom.path`、`data/` 和 `captures/`，与 Windows 构建分开。增量构建可用 `python3 scripts/build.py host` 或 `python3 scripts/build.py module`。安装器和便携包仅支持 Windows。
+Linux 的生成代码、宿主和游戏模块分别在 `build/linux/game/generated/`、`build/linux/bin/KEY-3DS` 和 `build/linux/bin/modules/be4e.so`。默认镜像路径、试玩数据和抓取文件位于 `build/linux/bin/` 下的 `rom.path`、`data/` 和 `captures/`，与 Windows 构建分开。增量构建可用 `python3 scripts/build.py host` 或 `python3 scripts/build.py module`。便携 ZIP 仅支持 Windows。
+
+## Linux 图形安装器
+
+**使用安装器**　在 Linux x86_64 图形会话中运行 `KEY-3DS-Setup`。下载后如果缺少执行权限，在文件所在目录执行 `chmod +x KEY-3DS-Setup`，再运行 `./KEY-3DS-Setup`。安装器内置宿主、SDL3、卡带提取器和重编译器，无需安装 Python 或 Rust。运行游戏仍需系统 Vulkan 驱动、字体、Fontconfig、FreeType 和 OpenSSL 3。
+
+安装器使用系统 Clang、CMake 3.24 或更高版本、Ninja 和链接器。缺少工具时，桃色布贴会列出工具名。使用 Debian 或 Ubuntu 时，点击“复制命令”，在终端执行后回到安装器点击“重新检测”。安装器不会自动下载编译器或请求管理员权限。Debian 和 Ubuntu 可在终端运行以下命令。
+
+```sh
+sudo apt install build-essential clang cmake ninja-build
+```
+
+选择自己导出的已解密美版镜像，点击“安装游戏”。默认安装到 `~/Games/KEY-3DS/`。更新保留 `data/` 下的设置和存档。安装完成后点“启动游戏”，或在游戏目录执行 `./KEY-3DS`。桌面快捷方式使用 `.desktop` 文件，部分桌面环境需要手动允许启动。
+
+**制作安装器**　在上述 Linux 源码构建环境中准备 Python 虚拟环境支持和共享库。以下命令适用于 WSL Debian 13 的系统 Python 3.13。在项目根目录执行，无需卡带。首次打包会在 `build/linux/installer-env/` 中安装 PySide6 和 PyInstaller。
+
+```sh
+sudo apt install python3-venv libpython3.13 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1
+python3 tests/installer/test_setup.py
+python3 scripts/build.py installer
+```
+
+产物为 `build/package/KEY-3DS-Setup`。WSL Debian 13 已验证安装器自检、工具缺失提示和系统工具编译，安装后的游戏已显示标题及 Begin 按钮。其他发行版的系统库版本和桌面快捷方式行为尚未验证。
 
 ## 首次构建
 

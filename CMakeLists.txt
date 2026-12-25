@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
-project(KEY3DSRecomp LANGUAGES C CXX)
+project(KEY3DSRecomp LANGUAGES C)
+option(KEY_BUILD_HOST "Build the SDL3 host" ON)
+if(KEY_BUILD_HOST OR WIN32)
+    enable_language(CXX)
+endif()
 
 set(KEY_BUILD_ROOT "${PROJECT_SOURCE_DIR}/build")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -22,7 +26,6 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(KEY3DS_BIN_DIR "${KEY_BUILD_ROOT}/bin" CACHE PATH "Executable and game module directory")
 set(KEY3DS_GENERATED_DIR "${KEY_BUILD_ROOT}/game/generated" CACHE PATH "Generated BE4E translation units")
-option(KEY_BUILD_HOST "Build the SDL3 host" ON)
 option(KEY_BUILD_MODULE "Compile the local, generated BE4E game module" OFF)
 
 add_library(key3ds_abi INTERFACE)

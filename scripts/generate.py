@@ -4,29 +4,24 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from bootstrap import BIN, LINUX, LINUX_BUILD, ROOT, TOOLS, prepare
+from bootstrap import install
+from target import BIN, CTR, GAME, RECOMP, ROOT, TARGET, TOOLS, native
 
-GAME = LINUX_BUILD / "game" if LINUX else ROOT / "build/game"
-TARGET = LINUX_BUILD / "tools" if LINUX else TOOLS
-EXE = "" if LINUX else ".exe"
 CODE_HASH = "243c7af060fedc05ce78142cab127cef71d9d9c4ee9748f22362dd1a2e6af9aa"
 
 
 def build_tools():
-    if LINUX:
-        subprocess.run(["cargo", "build", "--release", "--locked", "--target-dir", TARGET], cwd=ROOT, check=True)
-        return
-    prepare("rust")
-    subprocess.run([TOOLS / "rust/bin/cargo.exe", "build", "--release", "--frozen", "--target-dir", TOOLS],
-                   cwd=ROOT, check=True)
+    cargo, env, mode = native.cargo(install, TOOLS)
+    subprocess.run([cargo, "build", "--release", mode, "--target-dir", TARGET],
+                   cwd=ROOT, env=env, check=True)
 
 
 def emit(rom: Path, dest: Path):
     extracted = dest / "extracted"
-    subprocess.run([TARGET / f"release/ctrx{EXE}", "--code-only", rom, extracted], check=True)
+    subprocess.run([CTR, "--code-only", rom, extracted], check=True)
     if sha256((extracted / "code.bin").read_bytes()).hexdigest() != CODE_HASH:
         raise SystemExit("Expected BE4E USA without updates. Stopping before recompilation.")
-    subprocess.run([TARGET / f"release/recomp{EXE}", "emit", extracted, dest / "generated"], check=True)
+    subprocess.run([RECOMP, "emit", extracted, dest / "generated"], check=True)
 
 
 def hashes(directory: Path) -> dict:

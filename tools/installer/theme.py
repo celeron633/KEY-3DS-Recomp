@@ -3,16 +3,18 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QFrame, QPushButton, QWidget
 
-from bootstrap import ROOT
+from target import ROOT
 
 STYLE = """
 QWidget { color: #344c41; font: 15px "Segoe UI", "Microsoft YaHei UI"; }
 QLabel { background: transparent; }
 QLabel#brand { font: bold 22px Georgia, "Microsoft YaHei UI"; }
 QLabel#kicker { font: italic 25px Georgia, "Microsoft YaHei UI"; color: #526f5b; }
-QLabel#title { font-size: 45px; font-weight: 700; color: #314c40; }
+QLabel#title { font-size: 41px; font-weight: 700; color: #314c40; }
 QLabel#edition { font: 14px Consolas; color: #496750; }
 QLabel#hint { color: #5c7063; font-size: 13px; }
+QLabel#command { font: 14px "DejaVu Sans Mono", Consolas; color: #523d42; background: #fffaf2;
+    border: 1px solid #dfc4b7; border-radius: 8px; padding: 7px 10px; }
 QLabel#field { font-weight: 600; font-size: 16px; }
 QFrame#card { background: #fffdf6; border: 1px solid #dbd6c5; border-radius: 16px; }
 QLineEdit,QPlainTextEdit { border: 1px solid #cfcbb9; background: #faf9f0; border-radius: 9px;
