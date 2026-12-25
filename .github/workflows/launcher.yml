@@ -121,17 +121,15 @@ jobs:
           cd build/release
           test -x KEY-3DS-Setup
           tar --owner=0 --group=0 -czf "../package/$name.tar.gz" *
-          echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "archive=$name.tar.gz" >> "$GITHUB_OUTPUT"
       - name: Upload Linux installer
         id: installer
         if: steps.support.outputs.available == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.package.outputs.name }}
           path: build/package/${{ steps.package.outputs.archive }}
           if-no-files-found: error
-          compression-level: 0
+          archive: false
 
   attach:
     needs: [launcher, linux]
@@ -153,6 +151,11 @@ jobs:
             archive: ${{ needs.linux.outputs.archive }}
     name: Attach ${{ matrix.platform }} installer
     steps:
+      - name: Download Linux tarball intact
+        if: matrix.platform == 'linux' && matrix.artifact_id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.archive }}
       - name: Attach verified installer to the existing release
         if: matrix.artifact_id != ''
         shell: bash
@@ -170,7 +173,9 @@ jobs:
             echo "Already attached: $ARCHIVE"
             exit 0
           fi
-          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          if [[ "$PLATFORM" == windows ]]; then
+            gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          fi
           python3 - "$PLATFORM" "$ARCHIVE" <<'PY'
           import pathlib, re, sys, tarfile, zipfile
           platform, name = sys.argv[1:]
@@ -190,16 +195,11 @@ jobs:
               if len(names) != len(set(names)) or set(names) not in ({setup}, release):
                   sys.exit("Unexpected release files")
 
-          with zipfile.ZipFile("artifact.zip") as artifact:
-              if artifact.testzip() or any(not f.file_size for f in artifact.infolist()):
-                  sys.exit("Invalid release ZIP")
-              if windows:
-                  validate(artifact.namelist())
-              else:
-                  if artifact.namelist() != [name]:
-                      sys.exit("Unexpected Linux artifact")
-                  pathlib.Path(name).write_bytes(artifact.read(name))
           if windows:
+              with zipfile.ZipFile("artifact.zip") as artifact:
+                  if artifact.testzip() or any(not f.file_size for f in artifact.infolist()):
+                      sys.exit("Invalid release ZIP")
+                  validate(artifact.namelist())
               pathlib.Path("artifact.zip").rename(name)
           else:
               with tarfile.open(name, "r:gz") as archive:

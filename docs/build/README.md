@@ -38,7 +38,7 @@ Linux 的生成代码、宿主和游戏模块分别在 `build/linux/game/generat
 
 手动安装请运行 `KEY-3DS-Setup`。使用第三方启动器时，参见 [RecompLauncher 接入说明](recomplauncher.md)。
 
-从 Actions 下载 Linux 构件时，先解开外层 ZIP，再解开其中的 `.tar.gz` 以保留执行权限。从 Release 下载时只需解开 `.tar.gz`。
+从 Actions 或 Release 下载的 Linux 构件均为 `.tar.gz`，直接解压即可保留执行权限。
 
 发布正式版或预发布版后，工作流会校验并上传附件，保留同名文件。只推送标签不会创建 Release。要补传旧版本，在 Actions → Launcher → Run workflow 中选择 `master`，填写已有 Release 的标签。工作流会检出该标签，当时尚未支持 Linux 安装器的版本只构建 Windows 包。标签留空时只生成 Actions 构件。
 
