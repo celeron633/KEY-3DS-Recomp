@@ -854,7 +854,7 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
     layout.game = game_id;
     layout.update();
     SDL_SetRenderLogicalPresentation(renderer, int(layout.w), int(layout.h), SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    LOG("window: %s renderer, %.2fx scale", SDL_GetRendererName(renderer), double(scale));
+    LOG("window: %s, %s renderer, %.2fx scale", SDL_GetCurrentVideoDriver(), SDL_GetRendererName(renderer), double(scale));
     // a line of text over the game for a moment (F5 says which layout it chose)
     std::string message;
     uint64_t message_until = 0;
@@ -942,12 +942,18 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
             if (SDL_Gamepad *g = SDL_OpenGamepad(ids[j])) pads.push_back(g);
         SDL_free(ids);
     }
+    // Hidden swapchains can return immediately. Pace replays on the top screen.
+    int frame_wait_ms = hidden ? 50 : 0;
+#if defined(__linux__)
+    // Present holds command_lock through the swapchain wait. Repeatedly presenting
+    // the same frame can starve PICA. Wake on a new frame, or after 16 ms to
+    // service input and the OSD even when the game is paused.
+    if (!hidden && device) frame_wait_ms = 16;
+#endif
     for (;;) {
-        // Hidden swapchains can return immediately from Present. Follow the replay
-        // clock and still service SDL events and control files if the game stalls.
-        if (hidden) {
+        if (frame_wait_ms) {
             std::unique_lock lk(frame_lock);
-            frame_ready.wait_for(lk, std::chrono::milliseconds(50), [] { return frame_dirty[0]; });
+            frame_ready.wait_for(lk, std::chrono::milliseconds(frame_wait_ms), [] { return frame_dirty[0]; });
         }
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
