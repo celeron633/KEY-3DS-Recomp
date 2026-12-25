@@ -25,7 +25,7 @@ enum Filter : int { FILTER_SHARP = 0, FILTER_SMOOTH = 1, FILTER_NEAREST = 2 };
 struct Settings {
     std::string rom; // optional path relative to the executable
     bool show_fps = false;
-    bool osd_chinese = true;
+    bool osd_chinese = false;
     // display
     bool single_screen = false, swap_screens = false, picture_in_picture = true;
     bool smart_layout = true; // one screen: arrange by what the game shows (menus, map, battles)

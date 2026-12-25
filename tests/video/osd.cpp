@@ -69,6 +69,22 @@ int main(int argc, char **argv) {
         key(SDL_SCANCODE_ESCAPE);
         check(menu.visible(), "open");
         frame("basic.png");
+        key(SDL_SCANCODE_LEFT);
+        key(SDL_SCANCODE_S);
+        check(!s.osd_chinese && !menu.take_changes(), "select current language");
+        if (const char *win = std::getenv("WINDIR")) {
+            auto fonts = std::filesystem::path(win) / "Fonts";
+            if (std::filesystem::exists(fonts / "msyh.ttc") || std::filesystem::exists(fonts / "simsun.ttc")) {
+                key(SDL_SCANCODE_RIGHT);
+                key(SDL_SCANCODE_RIGHT);
+                frame("basic-zh.png");
+                key(SDL_SCANCODE_S);
+                check(s.osd_chinese && menu.take_changes(), "select Chinese twice");
+                key(SDL_SCANCODE_LEFT);
+                key(SDL_SCANCODE_S);
+                check(!s.osd_chinese && menu.take_changes(), "return to English");
+            }
+        }
         key(SDL_SCANCODE_DOWN);
         key(SDL_SCANCODE_LEFT);
         key(SDL_SCANCODE_D);
@@ -116,8 +132,12 @@ int main(int argc, char **argv) {
         check(defaults.load() && std::filesystem::exists("settings.json"), "create default JSON on first run");
         Settings reloaded;
         check(reloaded.load() && reloaded == defaults, "load first-run settings");
+        check(!reloaded.osd_chinese, "default menu language is English");
+        Settings chinese;
+        chinese.osd_chinese = true;
+        check(chinese.save() && reloaded.load() && reloaded.osd_chinese, "persist Chinese menu language");
         std::ofstream("settings.json") << "{";
-        check(!reloaded.load() && reloaded == defaults && std::filesystem::file_size("settings.json") == 1,
+        check(!reloaded.load() && reloaded == chinese && std::filesystem::file_size("settings.json") == 1,
               "preserve malformed JSON");
         check(defaults.save(), "restore test settings");
     }

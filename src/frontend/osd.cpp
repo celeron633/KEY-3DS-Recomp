@@ -58,7 +58,6 @@ constexpr Option screens[] = {
 constexpr std::span<const Option> pages[] = {basic, graphics, screens, {}};
 
 std::string value_text(const Option &o, const Settings &s, bool zh) {
-    if (o.toggle == &Settings::osd_chinese) return zh ? "简体中文" : "English";
     if (o.toggle) return s.*o.toggle ? (zh ? "开" : "On") : (zh ? "关" : "Off");
     constexpr Label filters[] = {{"Sharp", "锐利"}, {"Smooth", "平滑"}, {"Nearest", "最近邻"}};
     constexpr Label corners[] = {{"Top right", "右上"}, {"Top left", "左上"}, {"Bottom right", "右下"}, {"Bottom left", "左下"}};
@@ -109,11 +108,11 @@ void Osd::change(int direction) {
         return;
     }
     const auto &o = pages[tab][row];
-    if (o.toggle) {
-        if (o.toggle == &Settings::osd_chinese && !cjk) {
-            status = Status::NoFont;
-            return;
-        }
+    if (o.toggle == &Settings::osd_chinese) {
+        const bool chinese = direction ? direction > 0 : !(cjk && draft.osd_chinese);
+        if (chinese && !cjk) status = Status::NoFont;
+        else draft.osd_chinese = chinese;
+    } else if (o.toggle) {
         draft.*o.toggle = !(draft.*o.toggle);
     } else {
         int &v = draft.*o.number;
@@ -324,6 +323,7 @@ void Osd::draw() {
     const float available = ImGui::GetContentRegionAvail().y / count - gap;
     const float h = controls ? 43 * unit : std::clamp(std::floor(available), 32 * unit, 43 * unit);
     const float name = w * (controls ? .37f : .5f);
+    const float value_width = w - name - gap;
     for (int i = 0; i < count; ++i) {
         ImGui::PushID(i);
         auto pos = ImGui::GetCursorScreenPos();
@@ -345,9 +345,19 @@ void Osd::draw() {
                     change(0);
                 }
             }
+        } else if (o->toggle == &Settings::osd_chinese) {
+            const float half = (value_width - gap) / 2;
+            if (button("en", "English", {pos.x + name, pos.y}, {half, h}, !zh)) {
+                row = i;
+                change(-1);
+            }
+            if (button("zh", cjk ? "简体中文" : "Chinese", {pos.x + name + half + gap, pos.y}, {half, h}, zh)) {
+                row = i;
+                change(1);
+            }
         } else if (o->step > 1) {
             ImGui::SetCursorScreenPos({pos.x + name, pos.y + (h - ImGui::GetFrameHeight()) / 2});
-            ImGui::SetNextItemWidth(w - name - gap);
+            ImGui::SetNextItemWidth(value_width);
             if (ImGui::SliderInt("##value", &(draft.*o->number), o->low, o->high, "%d%%", ImGuiSliderFlags_NoInput))
                 status = Status::None;
             if (ImGui::IsItemActive()) row = i;
