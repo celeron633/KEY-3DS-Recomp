@@ -1,4 +1,4 @@
-"""Run a Windows title or stage replay in an isolated save directory."""
+"""Run a title or stage replay in an isolated save directory."""
 import argparse
 from datetime import datetime
 import os
@@ -21,7 +21,7 @@ def main():
     parser.add_argument("--rom", type=Path, help="Override the cartridge selected at build time")
     parser.add_argument("--interpret-entry", action="store_true", help="Exercise the ARM interpreter at entry")
     args = parser.parse_args()
-    command = [ROOT / "build/bin/KEY-3DS.exe"]
+    command = [ROOT / ("build/bin/KEY-3DS.exe" if os.name == "nt" else "build/linux/bin/KEY-3DS")]
     if args.rom:
         rom = args.rom.expanduser().resolve()
         if not rom.is_file() or rom.suffix.lower() not in (".cci", ".3ds"):
@@ -34,9 +34,11 @@ def main():
     env = os.environ.copy()
     for key in ("KEY3DS_ASYNC_GPU", "KEY3DS_HEADLESS", "KEY3DS_DUMP_FRAMES", "KEY3DS_PRESS"):
         env.pop(key, None)
+    # Software Vulkan on WSL can reach the title before the Begin animation finishes.
+    title_frame = 600 if os.name == "nt" else 1000
     env.update(KEY3DS_HOME=str(out / "data"), KEY3DS_STATE_DIR=str(out / "state"),
                KEY3DS_FPS="1", KEY3DS_HIDDEN="1", KEY3DS_DIAG="1", SDL_AUDIO_DRIVER="dummy",
-               KEY3DS_SCALE="2", KEY3DS_WINDOW_SCREENSHOT="frames/scene_:100:100:83" if stage else "frames/scene_:600:1:1")
+               KEY3DS_SCALE="2", KEY3DS_WINDOW_SCREENSHOT="frames/scene_:100:100:83" if stage else f"frames/scene_:{title_frame}:1:1")
     if args.interpret_entry:
         env["KEY3DS_INTERPRET_ENTRY"] = "1"
     if stage:
@@ -47,7 +49,7 @@ def main():
     with (out / "out.log").open("wb") as stdout, boot.open("wb") as stderr:
         try:
             result = subprocess.run(command, cwd=out, env=env, stdout=stdout, stderr=stderr,
-                                    timeout=300 if stage else 60, creationflags=subprocess.CREATE_NO_WINDOW)
+                                    timeout=300 if stage else 60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except subprocess.TimeoutExpired:
             raise SystemExit(f"Replay timed out. See {boot}")
     log = boot.read_text(encoding="utf-8", errors="replace")

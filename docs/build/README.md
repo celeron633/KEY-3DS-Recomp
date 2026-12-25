@@ -1,6 +1,29 @@
 # 构建与试玩
 
-以下命令在 Windows x64 项目根目录执行。使用自己导出的已解密[美版卡带本体](../architecture/be4e.md)，不叠加更新包。`--rom` 接受任意文件名的 `.cci` 或 `.3ds`，相对路径从当前工作目录解析。路径包含空格时保留双引号。
+以下命令在项目根目录执行，未特别说明时适用于 Windows x64。使用自己导出的已解密[美版卡带本体](../architecture/be4e.md)，不叠加更新包。`--rom` 接受任意文件名的 `.cci` 或 `.3ds`，相对路径从当前工作目录解析。路径包含空格时保留双引号。
+
+## Linux x86_64
+
+WSL Debian 13 需要 WSLg 和 Vulkan 驱动。使用 Python 3.12 或更高版本。在已启用 trixie-backports 的 Debian 13 上，可用以下命令准备工具。重编译器需要 Rust 1.88 或更高版本，Debian 13 默认的 1.85 无法编译。
+
+```sh
+sudo apt-get update
+sudo apt-get install -t trixie-backports rustc cargo
+sudo apt-get install python3 clang cmake ninja-build pkg-config libssl-dev libfontconfig-dev \
+    libfreetype-dev fonts-dejavu-core mesa-vulkan-drivers vulkan-tools libx11-dev libxext-dev \
+    libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev libwayland-dev \
+    libxkbcommon-dev libpulse-dev libasound2-dev libgl-dev libegl-dev libdrm-dev libgbm-dev libdecor-0-dev
+vulkaninfo --summary
+```
+
+在 Debian 终端进入项目根目录，换成自己的镜像路径。脚本会下载并编译 SDL3，首次在 WSL 的 Windows 挂载盘上配置耗时较长。
+
+```sh
+python3 scripts/build.py --rom "/mnt/d/Games/BE4E.3ds"
+python3 Play.py
+```
+
+Linux 的生成代码、宿主和游戏模块分别在 `build/linux/game/generated/`、`build/linux/bin/KEY-3DS` 和 `build/linux/bin/modules/be4e.so`。默认镜像路径、试玩数据和抓取文件位于 `build/linux/bin/` 下的 `rom.path`、`data/` 和 `captures/`，与 Windows 构建分开。增量构建可用 `python3 scripts/build.py host` 或 `python3 scripts/build.py module`。安装器和便携包仅支持 Windows。
 
 ## 首次构建
 

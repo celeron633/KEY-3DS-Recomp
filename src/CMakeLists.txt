@@ -1,5 +1,16 @@
-# VirtualAlloc2 and MapViewOfFile3 require Windows 10 version 1803.
-add_compile_definitions(_WIN32_WINNT=0x0A00 NTDDI_VERSION=NTDDI_WIN10_RS4)
+if(WIN32)
+    # VirtualAlloc2 and MapViewOfFile3 require Windows 10 version 1803.
+    add_compile_definitions(_WIN32_WINNT=0x0A00 NTDDI_VERSION=NTDDI_WIN10_RS4)
+    set(platform_dir platform/windows)
+    set(hash_library bcrypt)
+else()
+    find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+    find_package(Fontconfig REQUIRED)
+    find_package(Freetype REQUIRED)
+    find_package(Threads REQUIRED)
+    set(platform_dir platform/linux)
+    set(hash_library OpenSSL::Crypto)
+endif()
 
 add_library(arm_interpreter STATIC
     cpu/interpreter/core.cpp
@@ -10,7 +21,6 @@ target_include_directories(arm_interpreter PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
 target_link_libraries(arm_interpreter PRIVATE key3ds_abi)
 add_executable(key3ds
     app/main.cpp
-    app/icon.rc
     audio/dsp_hle.cpp
     common/log.cpp
     cpu/dispatch.cpp
@@ -49,8 +59,8 @@ add_executable(key3ds
     net/offline.cpp
     net/relay.cpp
     platform/platform.cpp
-    platform/windows/font.cpp
-    platform/windows/sha256.cpp
+    ${platform_dir}/font.cpp
+    ${platform_dir}/sha256.cpp
     video/gpu/gpu.cpp
     video/lighting.cpp
     video/pica.cpp
@@ -61,17 +71,23 @@ add_executable(key3ds
     video/upscale.cpp
     video/widescreen.cpp
 )
-set_source_files_properties(app/icon.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/app/KEY-3DS.ico")
 target_include_directories(key3ds PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(key3ds PRIVATE imgui_sdl arm_ops key3ds_abi arm_interpreter SDL3::SDL3-shared
-    nlohmann_json::nlohmann_json ws2_32 bcrypt gdi32 onecore)
-target_compile_definitions(key3ds PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
-target_compile_options(key3ds PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-g;-gcodeview>")
-target_link_options(key3ds PRIVATE -municode -Wl,--stack,16777216 -Wl,--pdb=KEY-3DS.pdb)
+    nlohmann_json::nlohmann_json ${hash_library})
 set_target_properties(key3ds PROPERTIES OUTPUT_NAME "KEY-3DS" RUNTIME_OUTPUT_DIRECTORY "${KEY3DS_BIN_DIR}")
-add_custom_command(TARGET key3ds POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SDL3::SDL3-shared>" "$<TARGET_FILE_DIR:key3ds>"
-    VERBATIM)
+if(WIN32)
+    target_sources(key3ds PRIVATE app/icon.rc)
+    target_link_libraries(key3ds PRIVATE ws2_32 gdi32 onecore)
+    set_source_files_properties(app/icon.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/app/KEY-3DS.ico")
+    target_compile_definitions(key3ds PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+    target_compile_options(key3ds PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-g;-gcodeview>")
+    target_link_options(key3ds PRIVATE -municode -Wl,--stack,16777216 -Wl,--pdb=KEY-3DS.pdb)
+    add_custom_command(TARGET key3ds POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SDL3::SDL3-shared>" "$<TARGET_FILE_DIR:key3ds>"
+        VERBATIM)
+else()
+    target_link_libraries(key3ds PRIVATE Fontconfig::Fontconfig Freetype::Freetype Threads::Threads)
+endif()
 
 add_executable(fallback_test EXCLUDE_FROM_ALL
     ../tests/cpu/fallback.cpp cpu/dispatch.cpp common/log.cpp)
@@ -82,6 +98,15 @@ add_custom_target(check_fallback
     COMMAND "${CMAKE_COMMAND}" "-DTEST_EXE=$<TARGET_FILE:fallback_test>"
             -P "${PROJECT_SOURCE_DIR}/tests/cpu/check.cmake"
     DEPENDS fallback_test VERBATIM)
+
+add_executable(alias_test EXCLUDE_FROM_ALL ../tests/memory/alias.cpp memory/memory.cpp common/log.cpp)
+target_include_directories(alias_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(alias_test PRIVATE key3ds_abi)
+if(WIN32)
+    target_compile_definitions(alias_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_link_libraries(alias_test PRIVATE onecore)
+endif()
+add_custom_target(check_alias COMMAND alias_test DEPENDS alias_test VERBATIM)
 
 add_executable(texture_test EXCLUDE_FROM_ALL ../tests/video/texture.cpp video/texture.cpp)
 target_include_directories(texture_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -101,9 +126,9 @@ target_link_libraries(file_io_test PRIVATE key3ds_abi)
 add_custom_target(check_file_io COMMAND file_io_test DEPENDS file_io_test VERBATIM)
 
 add_executable(save_store_test EXCLUDE_FROM_ALL
-    ../tests/hle/save_store.cpp hle/save_store.cpp platform/windows/sha256.cpp common/log.cpp)
+    ../tests/hle/save_store.cpp hle/save_store.cpp ${platform_dir}/sha256.cpp common/log.cpp)
 target_include_directories(save_store_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(save_store_test PRIVATE key3ds_abi bcrypt)
+target_link_libraries(save_store_test PRIVATE key3ds_abi ${hash_library})
 target_compile_definitions(save_store_test PRIVATE _CRT_SECURE_NO_WARNINGS)
 add_custom_target(check_save_store
     COMMAND save_store_test "${PROJECT_SOURCE_DIR}/build/run"
@@ -112,7 +137,15 @@ add_custom_target(check_save_store
 add_executable(osd_test EXCLUDE_FROM_ALL ../tests/video/osd.cpp frontend/osd.cpp frontend/settings.cpp)
 target_include_directories(osd_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(osd_test PRIVATE imgui_sdl SDL3::SDL3-shared nlohmann_json::nlohmann_json)
-add_custom_target(check_osd
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SDL3::SDL3-shared>" "$<TARGET_FILE_DIR:osd_test>"
-    COMMAND osd_test "${PROJECT_SOURCE_DIR}/build/run"
-    DEPENDS osd_test VERBATIM)
+if(WIN32)
+    add_custom_target(check_osd
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SDL3::SDL3-shared>" "$<TARGET_FILE_DIR:osd_test>"
+        COMMAND osd_test "${PROJECT_SOURCE_DIR}/build/run"
+        DEPENDS osd_test VERBATIM)
+else()
+    # Hidden Wayland windows can defer resize until shown. Exercise the same
+    # layout and pixel assertions with SDL's offscreen software renderer.
+    add_custom_target(check_osd
+        COMMAND ${CMAKE_COMMAND} -E env SDL_VIDEO_DRIVER=dummy "$<TARGET_FILE:osd_test>" "${PROJECT_SOURCE_DIR}/build/run"
+        DEPENDS osd_test VERBATIM)
+endif()

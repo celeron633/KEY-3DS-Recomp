@@ -1,13 +1,15 @@
 # 回放与验收
 
-在 Windows x64 项目根目录运行[回放脚本](../../tests/replay/run.py)。脚本默认使用构建时记录的镜像，可追加 `--rom "D:/Games/BE4E.3ds"` 临时指定其他路径。截图和日志位于 `build/run/replay-*/`。
+在 Windows x64 或 Linux x86_64 项目根目录运行[回放脚本](../../tests/replay/run.py)。脚本默认使用构建时记录的镜像，可追加 `--rom "D:/Games/BE4E.3ds"` 临时指定其他路径。截图和日志位于 `build/run/replay-*/`。
 
 ```text
 python tests/replay/run.py check
 python tests/replay/run.py stage
 ```
 
-`check` 在第 600 帧核对标题和 Begin 按钮。`stage` 回放 8,300 帧，进入 Patch Castle 并向右移动。脚本检查进程退出码、Vulkan、39,940 个函数、共享字体和末帧文件。还需核对上屏角色位移、场景滚动和下屏 Treasures 栏。回放使用虚拟音频设备，未验证真实音频输出。
+Linux 在项目根目录用 `python3 scripts/build.py check` 运行独立测试。OSD 测试用 SDL 虚拟视频驱动检查窗口缩放和菜单像素。运行上述回放时把 `python` 换成 `python3`，需要图形会话和 Vulkan，不能使用虚拟视频驱动。
+
+`check` 在 Windows 第 600 帧、Linux 第 1,000 帧抓图，核对标题和 Begin 按钮。`stage` 回放 8,300 帧，进入 Patch Castle 并向右移动。脚本检查进程退出码、Vulkan、39,940 个函数、共享字体和末帧文件。还需核对上屏角色位移、场景滚动和下屏 Treasures 栏。回放使用虚拟音频设备，未验证真实音频输出。
 
 回放默认开启 `KEY3DS_FPS=1`。每 300 次 VBlank 按实际经过时间统计一次。脚本还会检查双屏都有绘制，并检查最后一个窗口的上屏帧率是否大于 0 且不超过 35，防止把下屏重复计入。此上限只用于发现误计，不代表流畅度达标。
 
@@ -15,6 +17,10 @@ python tests/replay/run.py stage
 - `host ms/s` 是每秒内宿主处理各阶段的累计毫秒数。命令处理已包含准备和顶点阶段，另列批次刷新、显示传输和内存填充。GPU 提交是异步的，这些值不包含完整的显卡执行时间，也不能用于判定显示器实际刷新率。
 
 2026-12-23，Windows x64、RTX 3060、Vulkan 2× 两项均通过。[标题](../../build/run/replay-20261223-140301-757/frames/scene_0.png) · [关卡起点](../../build/run/replay-20261223-140245-368/frames/scene_76.png) · [向右移动后](../../build/run/replay-20261223-140245-368/frames/scene_82.png) · [日志](../../build/run/replay-20261223-140245-368/boot.log)
+
+2026-12-25，Windows x64、RTX 3060、Vulkan 2× 复测通过。上屏角色向右移动，背景滚动，下屏显示 Patch Castle 和 Treasures。
+
+2026-12-25，WSL Debian 13 x86_64、Mesa 25.0.7 llvmpipe、Vulkan 2× 已验证标题、Begin 按钮和第一关移动。开启 `VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation` 后完成 8,300 帧回放，未报告校验错误。软件渲染时过场和对话结束时间会变化，需对照进入关卡前后的截图，确认末帧已离开 Quilty Square。尚未验证 Linux 硬件加速。
 
 ## 排查偶发的音乐跳段
 
@@ -39,7 +45,7 @@ Windows x64 本机构建可直接双击 EXE 试玩。听到异常后，在游戏
 
 ## 无镜像检查
 
-在 Windows x64 项目根目录运行以下命令，构建宿主并执行 `check_fallback`、`check_texture`、`check_osd` 和 `check_dsp_frames`。
+在项目根目录运行以下命令，构建宿主并执行 `check_fallback`、`check_alias`、`check_texture`、`check_osd`、`check_dsp_frames`、`check_file_io` 和 `check_save_store`。Linux 使用 `python3`。
 
 ```text
 python scripts/build.py check

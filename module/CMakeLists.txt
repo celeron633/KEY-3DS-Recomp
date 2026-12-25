@@ -12,6 +12,10 @@ endif()
 add_library(be4e MODULE module.c "${KEY3DS_GENERATED_DIR}/lookup.c" ${chunks})
 target_include_directories(be4e PRIVATE "${KEY3DS_GENERATED_DIR}")
 target_link_libraries(be4e PRIVATE key3ds_abi arm_ops)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(be4e PRIVATE m)
+    target_link_options(be4e PRIVATE -Wl,-z,defs)
+endif()
 target_compile_options(be4e PRIVATE -w)
 set_target_properties(be4e PROPERTIES
     PREFIX ""

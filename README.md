@@ -4,7 +4,7 @@
 
 A PC port of the US edition of *Kirby's Extra Epic Yarn* for Nintendo 3DS, built using static recompilation. The build tools turn your cartridge dump into a native game module. The C++ runtime handles dual-screen rendering, input, audio, and saves.
 
-**Current status** — On Windows x64 with Vulkan at 2× internal resolution, a replay from a fresh start reached Patch Castle in Normal Mode and confirmed character movement. A full playthrough, loading saves after restarting, audio playback through speakers, and Linux support remain unverified.
+**Current status** — On Windows x64 with Vulkan at 2× internal resolution, a replay from a fresh start reached Patch Castle in Normal Mode and confirmed character movement. The same stage and movement have been verified on [WSL Debian 13 x86_64](docs/build/README.md#linux-x86_64) using software Vulkan. A full playthrough, loading saves after restarting, and audio playback through speakers remain unverified.
 
 ## Screenshots
 

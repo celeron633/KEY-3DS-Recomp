@@ -41,10 +41,12 @@ void check_range(uint32_t addr, uint32_t size) {
 
 #ifdef _WIN32
 #include "platform/windows/alias.inc"
+#elif defined(__linux__)
+#include "platform/linux/alias.inc"
 #endif
 
 void init() {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__linux__)
     void *p = reserve_be4e();
 #else
     void *p = mmap(nullptr, SPACE, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
@@ -74,6 +76,12 @@ void commit(uint32_t addr, uint32_t size) {
     if (hend > SPACE) hend = SPACE;
     if (mprotect(recomp_mem + hstart, size_t(hend - hstart), PROT_READ | PROT_WRITE) != 0)
         fatal("could not commit guest memory %08x+%08x", addr, size);
+#if defined(__linux__)
+    if (addr >= HEAP_BASE && uint64_t(addr) + size <= arena) {
+        for (uint32_t off = 0; off < size; off += PAGE)
+            if (!is_committed(addr + off)) std::memset(ptr(addr + off), 0, PAGE);
+    }
+#endif
     if (hp > PAGE) {
         // Fresh host pages are already OS-zeroed; only zero newly committed guest pages inside
         // host pages that already held another committed guest page (so they were already RW).
@@ -108,6 +116,12 @@ void decommit(uint32_t addr, uint32_t size) {
     } else VirtualFree(recomp_mem + addr, size, MEM_DECOMMIT);
 #else
     uint64_t hp = host_page_size();
+#if defined(__linux__)
+    if (addr >= HEAP_BASE && uint64_t(addr) + size <= arena) {
+        if (mprotect(ptr(addr), size, PROT_NONE)) fatal("Cannot release heap");
+        return;
+    }
+#endif
     if (hp <= PAGE) {
         // drop the pages (so recommit is zero-filled), then make them inaccessible
         mmap(recomp_mem + addr, size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0);

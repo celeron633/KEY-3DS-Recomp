@@ -80,6 +80,7 @@ int main(int argc, char **argv) try {
         SaveStore store(root);
         expect(root, 'b');
         stage(store, 'c');
+#ifdef _WIN32
         // Windows denies rename over an open file. Block the last rename
         // to interrupt installation after the save and slot were replaced.
         std::ifstream pinned(root / "save.sha256", std::ios::binary);
@@ -88,6 +89,17 @@ int main(int argc, char **argv) try {
             store.commit();
             check(false, "expected interrupted install");
         } catch (const fs::filesystem_error &) {}
+#else
+        // POSIX permits replacement of an open file. Recreate the state just
+        // before the last rename: new save and slot, old live manifest.
+        store.commit();
+        auto pending = journal / "pending";
+        fs::create_directory(pending);
+        fs::copy(root / "save", pending / "save", fs::copy_options::recursive);
+        for (auto file : {"save_secure_value_7.bin", "save.sha256"})
+            fs::copy_file(root / file, pending / file);
+        fs::copy_file(journal / "backup/save.sha256", root / "save.sha256", fs::copy_options::overwrite_existing);
+#endif
         check(fs::is_directory(journal / "pending"), "restartable installation");
         expect(journal / "backup", 'b');
     }

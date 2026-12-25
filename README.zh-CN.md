@@ -4,7 +4,7 @@
 
 将 Nintendo 3DS 美版《毛线卡比》（Kirby's Extra Epic Yarn）静态重编译到 PC。构建工具从你的卡带镜像生成本机游戏模块，C++ 运行时负责双屏显示、输入、音频和存档。
 
-**当前进度**　Windows x64 已在 Vulkan 2× 下从冷启动进入第一关 Patch Castle 普通模式，并验证角色移动。完整通关、退出后重读存档、实际音频输出和 Linux 支持仍待验证。
+**当前进度**　Windows x64 已在 Vulkan 2× 下从冷启动进入第一关 Patch Castle 普通模式，并验证角色移动。[WSL Debian 13 x86_64](docs/build/README.md#linux-x86_64) 已用 Vulkan 软件渲染进入同一关卡并验证移动。完整通关、退出后重读存档和实际音频输出仍待验证。
 
 ## 游戏截图
 

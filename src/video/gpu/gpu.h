@@ -5,11 +5,18 @@
 #include "video/internal.h"
 
 #include <cstdint>
+#include <mutex>
 
 struct SDL_GPUDevice;
 struct SDL_GPUTexture;
 
 namespace pica::gpu {
+
+#if defined(__linux__)
+// SDL 3.4 Vulkan can relocate textures during submission. Keep the presentation
+// thread from submitting while a PICA pass still references their old images.
+inline std::mutex command_lock;
+#endif
 
 // starts the GPU renderer on `device`; false if it can't (the software renderer is used)
 bool init(SDL_GPUDevice *device);

@@ -430,6 +430,9 @@ void download_surface(Surface *s) {
     uint32_t w = s->width, h = s->height;
     SDL_GPUTexture *tmp = make_texture(w, h, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                        SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET);
+#if defined(__linux__)
+    std::lock_guard recording(command_lock);
+#endif
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(dev);
     SDL_GPUBlitInfo blit{};
     blit.source.texture = s->tex;
@@ -1842,6 +1845,9 @@ void flush() {
     if (interp_on) interpolate_batch();
     std::vector<Surface *> reloaded;
     for (auto &l : surface_loads) reloaded.push_back(l.surface);
+#if defined(__linux__)
+    std::lock_guard recording(command_lock);
+#endif
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(dev);
     SDL_GPUBuffer *vbuf = nullptr;
     clear_fresh(cmd);
@@ -1929,6 +1935,9 @@ bool memory_fill(uint32_t start, uint32_t end, uint32_t value, uint32_t control,
     // flush before iterating `surfaces`: flush() may call trim_caches() and erase idle surfaces
     flush();
     bool hit = false;
+#if defined(__linux__)
+    std::lock_guard recording(command_lock);
+#endif
     SDL_GPUCommandBuffer *cmd = nullptr;
     for (auto &s : surfaces) {
         if (s->addr != p) continue;
@@ -2039,6 +2048,9 @@ bool display_transfer(uint32_t in, uint32_t out, uint32_t in_w, uint32_t in_h, b
     }
     SDL_UnlockMutex(lcd_lock);
 
+#if defined(__linux__)
+    std::lock_guard recording(command_lock);
+#endif
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(dev);
     const float strength = top ? float(sharpness.load()) * 0.01f : 0.0f;
     const BlitUniforms u{{float(w), float(h), float(src->scale), strength}, {int32_t(flags & 1), int32_t(hs), int32_t(vs), 0}};

@@ -31,6 +31,13 @@
 namespace frontend {
 namespace {
 
+SDL_Surface *read_window(SDL_Renderer *renderer) {
+#if defined(__linux__)
+    std::lock_guard submit(pica::gpu::command_lock);
+#endif
+    return SDL_RenderReadPixels(renderer, nullptr);
+}
+
 constexpr int WIDTHS[2] = {TOP_WIDTH, BOTTOM_WIDTH};
 constexpr int CIRCLE_MAX = 156;
 
@@ -291,7 +298,7 @@ struct Control {
             } else if (w == "log") {
                 LOG("control: %s", line.c_str() + std::min<size_t>(line.size(), 4));
             } else if (w == "shot" && std::sscanf(line.c_str(), "%*s %63s", arg) == 1) {
-                SDL_Surface *surface = SDL_RenderReadPixels(renderer, nullptr);
+                SDL_Surface *surface = read_window(renderer);
                 std::string file = (dir / (std::string(arg) + ".png")).string();
                 if (!surface || !SDL_SavePNG(surface, file.c_str())) LOG("control shot %s: %s", file.c_str(), SDL_GetError());
                 if (surface) SDL_DestroySurface(surface);
@@ -720,7 +727,7 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
     }
     // Captures follow the executable even with a command-line ROM or a separate save directory.
     const char *base = SDL_GetBasePath();
-    if (!base) fatal("Cannot locate KEY-3DS.exe: %s", SDL_GetError());
+    if (!base) fatal("Cannot locate KEY-3DS: %s", SDL_GetError());
     const auto bin = std::filesystem::u8path(base);
     const auto captures = bin / "captures";
     auto load_settings = [&] {
@@ -1179,7 +1186,7 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
             }
             if (top_frames >= at + shots_taken * every) {
                 std::string file = prefix + std::to_string(shots_taken) + ".png";
-                SDL_Surface *surface = SDL_RenderReadPixels(renderer, nullptr);
+                SDL_Surface *surface = read_window(renderer);
                 if (!surface || !SDL_SavePNG(surface, file.c_str())) LOG("window screenshot %s: %s", file.c_str(), SDL_GetError());
                 if (surface) SDL_DestroySurface(surface);
                 if (++shots_taken >= count) std::_Exit(0);
@@ -1187,7 +1194,7 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
         }
         if (control) control.tick(top_frames, renderer, capture_requested);
         if (burst_left > 0) {
-            if (SDL_Surface *surface = SDL_RenderReadPixels(renderer, nullptr)) {
+            if (SDL_Surface *surface = read_window(renderer)) {
                 char file[16];
                 std::snprintf(file, sizeof file, "%03d.png", 90 - burst_left);
                 SDL_SavePNG(surface, utf8_path(burst_dir / file).c_str());
@@ -1206,7 +1213,7 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
                 bool saved = log_cfg::save_audio(dir / (name + "_audio.txt"));
                 show_message(saved ? "Saved captures/" + name + "_audio.txt" : "Could not save audio log");
             }
-            if (SDL_Surface *surface = SDL_RenderReadPixels(renderer, nullptr)) {
+            if (SDL_Surface *surface = read_window(renderer)) {
                 SDL_SavePNG(surface, utf8_path(dir / (name + ".png")).c_str());
                 SDL_DestroySurface(surface);
             }
@@ -1226,6 +1233,9 @@ void run(GameStart start, const std::filesystem::path &cli_dump) {
             f << "\n";
             LOG("captured %s", utf8_path(dir / name).c_str());
         }
+#if defined(__linux__)
+        std::lock_guard submit(pica::gpu::command_lock);
+#endif
         if (SDL_RenderPresent(renderer) && layout.shown[0] && shown_serial > presented_serial) {
             presented_serial = shown_serial;
             ++outputs;

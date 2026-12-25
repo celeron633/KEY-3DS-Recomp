@@ -1,6 +1,6 @@
 # 项目文档
 
-Windows x64 已验证第一关入口和角色移动。Linux、通关与存档重读待验证。
+Windows x64 和 WSL Debian 13 x86_64 均已验证第一关入口和角色移动。通关与存档重读待验证。
 
 - [构建、试玩和按键](build/README.md)
 - [运行时架构](architecture/README.md)

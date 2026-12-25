@@ -6,7 +6,7 @@
 #include <vector>
 #include <cstring>
 
-// This title runs in US English. Use the local Windows face, never a system ROM.
+// This title runs in US English. Use the local system font, never a system ROM.
 namespace hle {
 namespace {
 constexpr uint32_t base = mem::LINEAR_BASE + 0x06004000; // system area, beyond the app's 64 MiB

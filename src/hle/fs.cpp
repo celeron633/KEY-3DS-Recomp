@@ -142,7 +142,9 @@ struct File : Service {
                 // BE4E streams stereo ADPCM in 16 KiB reads. Also keep slow reads that may delay the next mix.
                 double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
                 if (len == 0x4000 || ms >= 2.0)
-                    log_cfg::audio_event("romfs offset=%#llx size=%u got=%llu read_ms=%.3f", offset, len, got, ms);
+                    log_cfg::audio_event("romfs offset=%#llx size=%u got=%llu read_ms=%.3f",
+                                         static_cast<unsigned long long>(offset), len,
+                                         static_cast<unsigned long long>(got), ms);
             } else if (shared) {
                 shared->stream.clear();
                 shared->stream.seekg(std::streamoff(offset));

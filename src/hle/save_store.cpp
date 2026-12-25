@@ -5,8 +5,12 @@
 
 #include <algorithm>
 #include <fstream>
-#include <share.h>
 #include <vector>
+#ifdef _WIN32
+#include <share.h>
+#else
+#include <sys/file.h>
+#endif
 
 namespace hle {
 namespace {
@@ -24,7 +28,7 @@ std::vector<fs::path> slots(const fs::path &dir) {
     std::vector<fs::path> result;
     for (const auto &entry : fs::directory_iterator(dir)) {
         auto name = entry.path().filename();
-        if (name.native().starts_with(L"save_secure_value_") && name.extension() == ".bin")
+        if (name.u8string().starts_with(u8"save_secure_value_") && name.extension() == ".bin")
             result.push_back(name);
     }
     std::sort(result.begin(), result.end());
@@ -96,7 +100,12 @@ SaveStore::SaveStore(fs::path game)
     fs::create_directories(journal);
     // An absolute state directory can be shared by several launches. Never
     // treat another running game's workspace as an interrupted transaction.
+#ifdef _WIN32
     lock.reset(_wfsopen((journal / "lock").c_str(), L"a+b", _SH_DENYRW));
+#else
+    lock.reset(std::fopen((journal / "lock").c_str(), "a+be"));
+    if (lock && flock(fileno(lock.get()), LOCK_EX | LOCK_NB) != 0) lock.reset();
+#endif
     require(bool(lock), journal);
     recover();
 }

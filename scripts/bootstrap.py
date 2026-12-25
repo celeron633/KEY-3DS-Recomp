@@ -1,4 +1,4 @@
-"""Prepare the project-local Windows x64 build dependencies."""
+"""Prepare the project-local Windows and Linux x64 build dependencies."""
 from hashlib import sha256
 import json
 import os
@@ -13,10 +13,13 @@ from zipfile import ZipFile
 
 ROOT = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "build/tools"
+LINUX = sys.platform == "linux"
+LINUX_BUILD = ROOT / "build/linux"
+BIN = (LINUX_BUILD if LINUX else ROOT / "build") / "bin"
 PACKAGES = json.loads((ROOT / "scripts/packages.json").read_text(encoding="utf-8"))
 RUST = ("rustc", "rust-std", "rust-mingw", "cargo")
-NATIVE = ("llvm-mingw", "cmake", "ninja")
-HOST = ("sdl3", "imgui", "json")
+NATIVE = () if LINUX else ("llvm-mingw", "cmake", "ninja")
+HOST = ("sdl3-src" if LINUX else "sdl3", "imgui", "json")
 
 
 def unpack(name: str, stage: Path, log, downloaded) -> Path:
@@ -92,5 +95,7 @@ def prepare(*names: str):
 
 
 if __name__ == "__main__":
-    prepare(*NATIVE, *HOST, "rust")
+    prepare(*NATIVE, *HOST)
+    if not LINUX:
+        prepare("rust")
     print(f"Build dependencies ready in {TOOLS}")
